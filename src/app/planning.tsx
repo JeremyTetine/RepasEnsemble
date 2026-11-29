@@ -284,7 +284,7 @@ export default function PlanningScreen() {
       setNow(new Date());
       Alert.alert(
         'Réponses fermées',
-        'Les réponses sont closes depuis vendredi à 21 h (Europe/Paris).'
+        'Les réponses sont closes depuis jeudi à 14 h (Europe/Paris).'
       );
       return;
     }
@@ -343,7 +343,7 @@ export default function PlanningScreen() {
       setNow(new Date());
       Alert.alert(
         'Réponses fermées',
-        'Les réponses ne sont plus modifiables depuis vendredi à 21 h (Europe/Paris).'
+        'Les réponses ne sont plus modifiables depuis jeudi à 14 h (Europe/Paris).'
       );
       return;
     }
@@ -380,7 +380,7 @@ export default function PlanningScreen() {
       setNow(new Date());
       Alert.alert(
         'Menus verrouillés',
-        'Les menus sont verrouillés depuis vendredi à 21 h (Europe/Paris).'
+        'Les menus sont verrouillés depuis jeudi à 14 h (Europe/Paris).'
       );
       return;
     }
@@ -447,8 +447,8 @@ export default function PlanningScreen() {
       <View style={styles.notice}>
         <Text style={styles.noticeText}>
           {responsesClosed
-            ? 'Le sondage et les menus sont verrouillés depuis vendredi à 21 h (Europe/Paris).'
-            : 'Le sondage et les menus sont modifiables jusqu’au vendredi à 21 h (Europe/Paris). Les totaux incluent les invités.'}
+            ? 'Le sondage et les menus sont verrouillés depuis jeudi à 14 h (Europe/Paris).'
+            : 'Le sondage et les menus sont modifiables jusqu’au jeudi à 14 h (Europe/Paris). Les totaux incluent les invités.'}
         </Text>
       </View>
 
@@ -741,7 +741,7 @@ export default function PlanningScreen() {
                 )}
                 {admin && responsesClosed && (
                   <Text style={styles.hint}>
-                    Les menus sont verrouillés depuis vendredi à 21 h (Europe/Paris).
+                    Les menus sont verrouillés depuis jeudi à 14 h (Europe/Paris).
                   </Text>
                 )}
               </View>

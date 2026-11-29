@@ -372,7 +372,7 @@ export default function RecipesScreen() {
     if (responsesClosed) {
       Alert.alert(
         'Menus verrouillés',
-        'Les recettes ne peuvent plus être affectées après vendredi à 21 h (Europe/Paris).'
+        'Les recettes ne peuvent plus être affectées après jeudi à 14 h (Europe/Paris).'
       );
       return;
     }
@@ -409,7 +409,7 @@ export default function RecipesScreen() {
     if (responsesClosed) {
       Alert.alert(
         'Menus verrouillés',
-        'Les recettes ne peuvent plus être modifiées après vendredi à 21 h (Europe/Paris).'
+        'Les recettes ne peuvent plus être modifiées après jeudi à 14 h (Europe/Paris).'
       );
       return;
     }
@@ -782,7 +782,7 @@ export default function RecipesScreen() {
               </Text>
               {responsesClosed ? (
             <Text style={styles.hint}>
-              Les affectations de recettes sont verrouillées depuis vendredi à 21 h (Europe/Paris).
+              Les affectations de recettes sont verrouillées depuis jeudi à 14 h (Europe/Paris).
             </Text>
               ) : null}
               {DAYS.map((day, dayIndex) => (

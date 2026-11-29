@@ -1,8 +1,8 @@
 // Fenêtre d'envoi du récapitulatif hebdomadaire, partagée entre
 // l'Edge Function Deno (supabase/functions/weekly-summary) et les tests Vitest.
 //
-// Règle métier : le questionnaire ferme le vendredi 21:00 Europe/Paris
-// (migration 20261129120000_friday_close_sunday_summary.sql). Le récapitulatif
+// Règle métier : le questionnaire ferme le jeudi 14:00 Europe/Paris
+// (migration 20261129220000_thursday_close.sql). Le récapitulatif
 // est envoyé le dimanche soir à partir de 17:00 Paris, avec de nouvelles
 // tentatives jusqu'au lundi 02:00 Paris (cron pg_cron en UTC, plus large).
 
