@@ -22,6 +22,7 @@ import {
 import { getParisWeek } from '@/lib/week';
 import { MEALS } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
+import { SURVEY_DAYS } from '@/lib/survey-slots';
 
 type MealResponseRow = {
   day_index: number;
@@ -66,15 +67,7 @@ type SavedShoppingItemRow = {
   is_removed: boolean;
 };
 
-const DAYS = [
-  'Lundi',
-  'Mardi',
-  'Mercredi',
-  'Jeudi',
-  'Vendredi',
-  'Samedi',
-  'Dimanche',
-];
+const DAYS = SURVEY_DAYS;
 export default function ShoppingListScreen() {
   const { currentMember } = useCurrentMember();
   const familyId = currentMember?.familyId;
@@ -384,7 +377,7 @@ export default function ShoppingListScreen() {
       </Pressable>
       <Text style={styles.title}>Liste de courses</Text>
       <Text style={styles.subtitle}>
-        Semaine du {week.startKey} au {week.endKey}. Quantités calculées sur les personnes présentes, invités compris.
+        Période du {week.startKey} au {week.endKey}. Quantités calculées sur les personnes présentes, invités compris.
       </Text>
 
       {currentMember?.role === 'admin' && familyId ? (
@@ -624,7 +617,7 @@ export default function ShoppingListScreen() {
           {meals.length === 0 && unplannedMeals.length === 0 ? (
             <View style={styles.card}>
               <Text style={styles.message}>
-                Aucun repas avec un plat et une présence confirmée cette semaine.
+                Aucun repas avec un plat et une présence confirmée sur cette période.
               </Text>
             </View>
           ) : null}

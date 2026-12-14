@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildShoppingList,
-  getShoppingItemSourceKey,
-  mergeShoppingListState,
+    buildShoppingList,
+    getShoppingItemSourceKey,
+    mergeShoppingListState,
 } from './shopping-list';
 
 describe('buildShoppingList', () => {
@@ -49,7 +49,6 @@ describe('buildShoppingList', () => {
       quantity: 1100,
       unit: 'g',
     });
-
     expect(result.items).toContainEqual({
       name: 'Oeufs',
       quantity: 4,
@@ -133,7 +132,7 @@ describe('mergeShoppingListState', () => {
   });
 
   it('preserves manual edits and additional items across recalculation', () => {
-    const generatedKey = getShoppingItemSourceKey('Tomates', 'unité(s)');
+    const generatedKey = getShoppingItemSourceKey('Tomates', 'pièces');
     const extraKey = getShoppingItemSourceKey('Café', 'g');
 
     expect(

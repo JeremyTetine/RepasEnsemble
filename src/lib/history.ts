@@ -133,3 +133,25 @@ export function formatWeekRange(startKey: string, endKey: string) {
 
   return `du ${day(start)} ${monthYear(start)} au ${day(end)} ${monthYear(end)}`;
 }
+
+export function getWeekEndKey(weekStart: string) {
+  const start = new Date(`${weekStart}T12:00:00Z`);
+  const daysInPeriod = start.getUTCDay() === 4 ? 7 : 6;
+  start.setUTCDate(start.getUTCDate() + daysInPeriod);
+  return start.toISOString().slice(0, 10);
+}
+
+export function getHistoryDayLabel(weekStart: string, dayIndex: number) {
+  const date = new Date(`${weekStart}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + dayIndex);
+  const labels = [
+    'Dimanche',
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+  ];
+  return labels[date.getUTCDay()] || 'Jour';
+}

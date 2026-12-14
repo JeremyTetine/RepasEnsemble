@@ -1,30 +1,27 @@
-
 import { useCurrentMember } from '@/contexts/UserContext';
 import { SURVEY_MEALS, type MealId } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 import {
-  didSurveyCloseToday,
-  getParisWeek,
-  getPreviousParisWeek,
-  isSurveyPeriodClosed,
-} from '@/lib/week';
-import {
   getSurveyMealsForDay,
   isSurveySlot,
   SURVEY_DAYS,
-  type SurveySlot,
 } from '@/lib/survey-slots';
-import { Image } from 'expo-image';
+import {
+  didSurveyCloseToday,
+  getParisWeek,
+  isSurveyPeriodClosed,
+} from '@/lib/week';
 import { router } from 'expo-router';
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Pressable, ScrollView,
+  Pressable,
+  ScrollView,
   StyleSheet,
-  Text, TextInput,
+  Text,
+  TextInput,
+  useWindowDimensions,
   View,
-  Dimensions,
 } from 'react-native';
 
 type Status = 'present' | 'absent' | 'uncertain';
@@ -68,6 +65,11 @@ type FoodPreferenceRow = {
   notes: string | null;
 };
 
+type Feedback = {
+  type: 'success' | 'error' | 'info';
+  message: string;
+};
+
 const days = SURVEY_DAYS;
 
 const mealPresentation: Record<
@@ -96,16 +98,40 @@ const meals = SURVEY_MEALS.map(meal => ({
   ...mealPresentation[meal.id],
 }));
 
-const WINDOW_WIDTH = Dimensions.get('window').width;
-const IS_TABLET = WINDOW_WIDTH >= 768;
+function formatDateKey(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  if (!year || !month || !day) return dateKey;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+function formatDayDate(startKey: string, dayIndex: number): string {
+  const [year, month, day] = startKey.split('-').map(Number);
+  if (!year || !month || !day) return startKey;
+  const date = new Date(Date.UTC(year, month - 1, day + dayIndex));
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(date);
+}
 
 export default function PlanningScreen() {
   const { currentMember } = useCurrentMember();
+  const { width: windowWidth } = useWindowDimensions();
+  const isTablet = windowWidth >= 768;
+
   const [selectedWeek, setSelectedWeek] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [reloadKey, setReloadKey] = useState(0);
   const week = getParisWeek(selectedWeek);
   const WEEK_KEY = week.startKey;
-  const previousPeriodClosedToday = didSurveyCloseToday(selectedWeek);
-  const surveyClosed = isSurveyPeriodClosed(WEEK_KEY, selectedWeek);
+  const previousPeriodClosedToday = didSurveyCloseToday(now);
+  const surveyClosed = isSurveyPeriodClosed(WEEK_KEY, now);
 
   const [responses, setResponses] = useState<Record<string, Response>>({});
   const [menus, setMenus] = useState<Record<string, string>>({});
@@ -118,6 +144,13 @@ export default function PlanningScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [guestsText, setGuestsText] = useState<Record<string, string>>({});
+
+  const dirtyResponseKeys = useRef<Set<string>>(new Set());
+  const dirtyMenuKeys = useRef<Set<string>>(new Set());
+  const serverMenus = useRef<Record<string, string>>({});
 
   const admin = currentMember?.role === 'admin';
 
@@ -137,11 +170,11 @@ export default function PlanningScreen() {
     });
   }, []);
 
-  const canGoNext = useCallback(() => {
+  function canGoNext() {
     const nextStart = new Date(week.startDate);
     nextStart.setUTCDate(nextStart.getUTCDate() + 7);
     return nextStart <= new Date();
-  }, [week.startDate]);
+  }
 
   function updateResponseDraft(
     dayIndex: number,
@@ -155,6 +188,7 @@ export default function PlanningScreen() {
     ) return;
 
     const responseKey = `${dayIndex}-${mealId}-${currentMember.id}`;
+    dirtyResponseKeys.current.add(responseKey);
 
     setResponses(previous => ({
       ...previous,
@@ -169,17 +203,15 @@ export default function PlanningScreen() {
     }));
   }
 
+  // Rafraîchit l'heure courante sans faire dériver la semaine affichée,
+  // pour que la clôture du jeudi 14 h soit prise en compte à l'écran.
   useEffect(() => {
-    const timer = setInterval(() => setSelectedWeek(prev => {
-      const d = new Date(prev);
-      d.setSeconds(d.getSeconds() + 30);
-      return d;
-    }), 30_000);
+    const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    async function load() {
+    async function load(showLoading: boolean) {
       if (!currentMember?.familyId) {
         setResponses({});
         setMenus({});
@@ -188,7 +220,7 @@ export default function PlanningScreen() {
         return;
       }
 
-      setLoading(true);
+      if (showLoading) setLoading(true);
       setLoadError(null);
 
       try {
@@ -242,7 +274,15 @@ export default function PlanningScreen() {
           };
         }
 
-        setResponses(loadedResponses);
+        // Préserve les saisies non encore validées lors d'un rechargement
+        // déclenché par le temps réel.
+        setResponses(previous => {
+          const merged = { ...loadedResponses };
+          for (const key of dirtyResponseKeys.current) {
+            if (previous[key]) merged[key] = previous[key];
+          }
+          return merged;
+        });
 
         const loadedMenus: Record<string, string> = {};
 
@@ -250,7 +290,15 @@ export default function PlanningScreen() {
           loadedMenus[`${row.day_index}-${row.meal_id}`] = row.dish || '';
         }
 
-        setMenus(loadedMenus);
+        serverMenus.current = { ...loadedMenus };
+
+        setMenus(previous => {
+          const merged = { ...loadedMenus };
+          for (const key of dirtyMenuKeys.current) {
+            if (previous[key] !== undefined) merged[key] = previous[key];
+          }
+          return merged;
+        });
 
         if (admin) {
           const membersResult = await supabase
@@ -260,7 +308,8 @@ export default function PlanningScreen() {
             .order('name');
 
           if (membersResult.error) {
-            setMemberLoadError(membersResult.error.message);
+            console.error('Chargement des membres impossible', membersResult.error);
+            setMemberLoadError('La liste des membres est indisponible pour le moment.');
             setMembers([]);
           } else {
             setMemberLoadError(null);
@@ -277,9 +326,10 @@ export default function PlanningScreen() {
             setFoodPreferences([]);
             setPreferencesError(null);
           } else if (preferencesResult.error) {
+            console.error('Chargement des préférences impossible', preferencesResult.error);
             setPreferencesAvailable(true);
             setFoodPreferences([]);
-            setPreferencesError(preferencesResult.error.message);
+            setPreferencesError('Les préférences sont indisponibles pour le moment.');
           } else {
             setPreferencesAvailable(true);
             setPreferencesError(null);
@@ -293,14 +343,15 @@ export default function PlanningScreen() {
           setFoodPreferences([]);
           setPreferencesError(null);
         }
-      } catch (error: any) {
-        setLoadError(error.message || 'Impossible de charger le planning.');
+      } catch (error) {
+        console.error('Chargement du planning impossible', error);
+        setLoadError('Impossible de charger le planning. Vérifie ta connexion, puis réessaie.');
       } finally {
         setLoading(false);
       }
     }
 
-    void load();
+    void load(true);
 
     if (!currentMember?.familyId) return;
 
@@ -314,7 +365,7 @@ export default function PlanningScreen() {
           table: 'meal_responses',
           filter: `family_id=eq.${currentMember.familyId}`,
         },
-        () => void load()
+        () => void load(false)
       )
       .subscribe();
 
@@ -328,7 +379,7 @@ export default function PlanningScreen() {
           table: 'weekly_menus',
           filter: `family_id=eq.${currentMember.familyId}`,
         },
-        () => void load()
+        () => void load(false)
       )
       .subscribe();
 
@@ -336,7 +387,7 @@ export default function PlanningScreen() {
       void supabase.removeChannel(responseChannel);
       void supabase.removeChannel(menuChannel);
     };
-  }, [WEEK_KEY, currentMember?.familyId, admin]);
+  }, [WEEK_KEY, currentMember?.familyId, admin, reloadKey]);
 
   async function saveResponse(
     dayIndex: number,
@@ -348,7 +399,10 @@ export default function PlanningScreen() {
       !isSurveySlot(dayIndex, mealId)
     ) return;
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      Alert.alert('Sondage clôturé', 'Les réponses sont fermées depuis jeudi à 14 h (heure de Paris).');
+      setFeedback({
+        type: 'info',
+        message: 'Sondage clôturé : les réponses sont fermées depuis jeudi à 14 h (heure de Paris).',
+      });
       return;
     }
 
@@ -372,6 +426,7 @@ export default function PlanningScreen() {
     };
 
     setSavingKey(responseKey);
+    setFeedback(null);
 
     try {
       const { error } = await supabase
@@ -382,15 +437,17 @@ export default function PlanningScreen() {
 
       if (error) throw error;
 
-      Alert.alert(
-        'Réponse enregistrée',
-        'Ta réponse pour ce repas a bien été enregistrée.'
-      );
-    } catch (error: any) {
-      Alert.alert(
-        'Sauvegarde impossible',
-        error.message || 'Impossible d’enregistrer ta réponse.'
-      );
+      dirtyResponseKeys.current.delete(responseKey);
+      setFeedback({
+        type: 'success',
+        message: 'Ta réponse pour ce repas a bien été enregistrée.',
+      });
+    } catch (error) {
+      console.error('Enregistrement de la réponse impossible', error);
+      setFeedback({
+        type: 'error',
+        message: 'Impossible d’enregistrer ta réponse. Vérifie ta connexion, puis réessaie.',
+      });
     } finally {
       setSavingKey(null);
     }
@@ -403,11 +460,16 @@ export default function PlanningScreen() {
       !isSurveySlot(dayIndex, mealId)
     ) return;
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      Alert.alert('Sondage clôturé', 'Les réponses ne peuvent plus être supprimées après jeudi à 14 h (heure de Paris).');
+      setFeedback({
+        type: 'info',
+        message: 'Sondage clôturé : les réponses ne peuvent plus être supprimées après jeudi à 14 h (heure de Paris).',
+      });
       return;
     }
 
     const responseKey = `${dayIndex}-${mealId}-${currentMember.id}`;
+    setSavingKey(responseKey);
+    setFeedback(null);
 
     try {
       const { error } = await supabase
@@ -421,16 +483,30 @@ export default function PlanningScreen() {
 
       if (error) throw error;
 
+      dirtyResponseKeys.current.delete(responseKey);
+      setConfirmDeleteKey(null);
       setResponses(previous => {
         const next = { ...previous };
         delete next[responseKey];
         return next;
       });
-    } catch (error: any) {
-      Alert.alert(
-        'Suppression impossible',
-        error.message || 'Impossible de supprimer la réponse.'
-      );
+      setGuestsText(previous => {
+        const next = { ...previous };
+        delete next[responseKey];
+        return next;
+      });
+      setFeedback({
+        type: 'success',
+        message: 'Ta réponse pour ce repas a été supprimée.',
+      });
+    } catch (error) {
+      console.error('Suppression de la réponse impossible', error);
+      setFeedback({
+        type: 'error',
+        message: 'Impossible de supprimer ta réponse. Vérifie ta connexion, puis réessaie.',
+      });
+    } finally {
+      setSavingKey(null);
     }
   }
 
@@ -440,15 +516,28 @@ export default function PlanningScreen() {
       currentMember.role !== 'admin' ||
       !isSurveySlot(dayIndex, mealId)
     ) return;
-    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      Alert.alert('Planning clôturé', 'Les menus de cette période ne peuvent plus être modifiés après jeudi à 14 h (heure de Paris).');
+
+    const menuKey = `${dayIndex}-${mealId}`;
+    if ((serverMenus.current[menuKey] || '') === dish) {
+      dirtyMenuKeys.current.delete(menuKey);
       return;
     }
 
-    const menuKey = `${dayIndex}-${mealId}`;
+    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
+      setFeedback({
+        type: 'info',
+        message: 'Planning clôturé : les menus de cette période ne peuvent plus être modifiés après jeudi à 14 h (heure de Paris).',
+      });
+      setMenus(previous => ({
+        ...previous,
+        [menuKey]: serverMenus.current[menuKey] || '',
+      }));
+      dirtyMenuKeys.current.delete(menuKey);
+      return;
+    }
 
-    setMenus(previous => ({ ...previous, [menuKey]: dish }));
     setSavingKey(menuKey);
+    setFeedback(null);
 
     try {
       const { error } = await supabase
@@ -465,21 +554,58 @@ export default function PlanningScreen() {
         );
 
       if (error) throw error;
-    } catch (error: any) {
-      Alert.alert(
-        'Menu impossible',
-        error.message || 'Impossible d’enregistrer le plat.'
-      );
+
+      serverMenus.current[menuKey] = dish;
+      dirtyMenuKeys.current.delete(menuKey);
+      setFeedback({
+        type: 'success',
+        message: 'Le plat prévu a bien été enregistré.',
+      });
+    } catch (error) {
+      console.error('Enregistrement du plat impossible', error);
+      setMenus(previous => ({
+        ...previous,
+        [menuKey]: serverMenus.current[menuKey] || '',
+      }));
+      dirtyMenuKeys.current.delete(menuKey);
+      setFeedback({
+        type: 'error',
+        message: 'Impossible d’enregistrer le plat. Vérifie ta connexion, puis réessaie.',
+      });
     } finally {
       setSavingKey(null);
     }
+  }
+
+  function buildMealSummary(dayIndex: number, mealId: string) {
+    const key = `${dayIndex}-${mealId}`;
+    const people = Object.entries(responses)
+      .filter(([storedKey, value]) =>
+        storedKey.startsWith(`${key}-`) && value.status === 'present'
+      )
+      .reduce(
+        (total, [, value]) => total + 1 + (value.guests || 0),
+        0
+      );
+
+    const uncertain = Object.entries(responses)
+      .filter(([storedKey, value]) =>
+        storedKey.startsWith(`${key}-`) && value.status === 'uncertain'
+      ).length;
+
+    const absent = Object.entries(responses)
+      .filter(([storedKey, value]) =>
+        storedKey.startsWith(`${key}-`) && value.status === 'absent'
+      ).length;
+
+    return { key, people, uncertain, absent };
   }
 
   if (loading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#315B45" />
-        <Text>Chargement du planning...</Text>
+        <Text style={styles.loadingText}>Chargement du planning...</Text>
       </View>
     );
   }
@@ -489,6 +615,12 @@ export default function PlanningScreen() {
       <View style={styles.center}>
         <Text style={styles.errorTitle}>Planning indisponible</Text>
         <Text style={styles.errorText}>{loadError}</Text>
+        <Pressable
+          style={styles.retryButton}
+          onPress={() => setReloadKey(previous => previous + 1)}
+        >
+          <Text style={styles.retryButtonText}>Réessayer</Text>
+        </Pressable>
       </View>
     );
   }
@@ -502,8 +634,8 @@ export default function PlanningScreen() {
       <View style={styles.header}>
         <Pressable
           style={styles.navButton}
-          disabled={!canGoNext()}
           onPress={previousWeek}
+          accessibilityLabel="Semaine précédente"
         >
           <Text style={styles.navButtonText}>←</Text>
         </Pressable>
@@ -512,7 +644,7 @@ export default function PlanningScreen() {
           <Text style={styles.eyebrow}>REPAS ENSEMBLE</Text>
           <Text style={styles.title}>Planning familial 📅</Text>
           <Text style={styles.subtitle}>
-            {week.startKey} → {week.endKey}
+            Du {formatDateKey(week.startKey)} au {formatDateKey(week.endKey)}
           </Text>
         </View>
 
@@ -520,6 +652,7 @@ export default function PlanningScreen() {
           style={[styles.navButton, !canGoNext() && styles.navButtonDisabled]}
           disabled={!canGoNext()}
           onPress={() => canGoNext() && nextWeek()}
+          accessibilityLabel="Semaine suivante"
         >
           <Text style={[styles.navButtonText, !canGoNext() && styles.navButtonDisabledText]}>
             →
@@ -528,12 +661,28 @@ export default function PlanningScreen() {
       </View>
 
       <Text style={styles.greeting}>
-        Bonjour {currentMember?.name} !
+        Bonjour{currentMember?.name ? ` ${currentMember.name}` : ''} !
       </Text>
+
+      {feedback ? (
+        <Pressable
+          style={[
+            styles.feedback,
+            feedback.type === 'success' && styles.feedbackSuccess,
+            feedback.type === 'error' && styles.feedbackError,
+            feedback.type === 'info' && styles.feedbackInfo,
+          ]}
+          onPress={() => setFeedback(null)}
+          accessibilityLabel="Fermer le message"
+        >
+          <Text style={styles.feedbackText}>{feedback.message}</Text>
+          <Text style={styles.feedbackClose}>✕</Text>
+        </Pressable>
+      ) : null}
 
       <View style={styles.notice}>
         <Text style={styles.noticeText}>
-          Le sondage couvre du jeudi 14 h au jeudi suivant 14 h (heure de Paris). Les réponses et les menus se clôturent le jeudi {week.endKey} à 14 h.
+          Le sondage couvre du jeudi 14 h au jeudi suivant 14 h (heure de Paris). Les réponses et les menus se clôturent le jeudi {formatDateKey(week.endKey)} à 14 h.
         </Text>
       </View>
       {surveyClosed ? (
@@ -553,25 +702,25 @@ export default function PlanningScreen() {
 
       <View style={styles.quickActions}>
         <Pressable
-          style={styles.quickActionButton}
+          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
           onPress={() => router.push('/preferences')}
         >
           <Text style={styles.quickActionText}>Mes préférences alimentaires</Text>
         </Pressable>
         <Pressable
-          style={styles.quickActionButton}
+          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
           onPress={() => router.push('/shopping-list')}
         >
           <Text style={styles.quickActionText}>Liste de courses</Text>
         </Pressable>
         <Pressable
-          style={styles.quickActionButton}
+          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
           onPress={() => router.push('/recipes')}
         >
           <Text style={styles.quickActionText}>Carnet de recettes</Text>
         </Pressable>
         <Pressable
-          style={styles.quickActionButton}
+          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
           onPress={() => router.push('/history')}
         >
           <Text style={styles.quickActionText}>Historique des repas</Text>
@@ -585,47 +734,49 @@ export default function PlanningScreen() {
           </View>
 
           {!preferencesAvailable ? (
-            <Text style={styles.hint}>
-              Indisponibles : la migration Supabase des préférences n’est pas appliquée.
+            <Text style={[styles.hint, styles.adminCardHint]}>
+              Bientôt disponible.
             </Text>
           ) : preferencesError ? (
-            <Text style={styles.errorText}>
-              Impossible de charger les préférences : {preferencesError}
+            <Text style={[styles.errorText, styles.adminCardHint]}>
+              {preferencesError}
             </Text>
           ) : foodPreferences.length === 0 ? (
-            <Text style={styles.hint}>
+            <Text style={[styles.hint, styles.adminCardHint]}>
               Aucun membre n’a encore enregistré de préférence.
             </Text>
           ) : (
-            foodPreferences.map(preference => {
-              const memberName =
-                members.find(member => member.id === preference.member_id)?.name ||
-                'Membre';
+            <View style={styles.adminCardBody}>
+              {foodPreferences.map(preference => {
+                const memberName =
+                  members.find(member => member.id === preference.member_id)?.name ||
+                  'Membre';
 
-              const details = [
-                preference.preferences.length > 0
-                  ? `Préférences : ${preference.preferences.join(', ')}`
-                  : '',
-                preference.allergies.length > 0
-                  ? `Allergies : ${preference.allergies.join(', ')}`
-                  : '',
-                preference.dislikes.length > 0
-                  ? `Évite : ${preference.dislikes.join(', ')}`
-                  : '',
-                preference.restrictions.length > 0
-                  ? `Restrictions : ${preference.restrictions.join(', ')}`
-                  : '',
-                preference.notes || '',
-              ].filter(Boolean);
+                const details = [
+                  preference.preferences.length > 0
+                    ? `Préférences : ${preference.preferences.join(', ')}`
+                    : '',
+                  preference.allergies.length > 0
+                    ? `Allergies : ${preference.allergies.join(', ')}`
+                    : '',
+                  preference.dislikes.length > 0
+                    ? `Évite : ${preference.dislikes.join(', ')}`
+                    : '',
+                  preference.restrictions.length > 0
+                    ? `Restrictions : ${preference.restrictions.join(', ')}`
+                    : '',
+                  preference.notes || '',
+                ].filter(Boolean);
 
-              return (
-                <View key={preference.member_id} style={styles.memberResponse}>
-                  <Text style={styles.memberResponseText}>
-                    {memberName} : {details.join(' · ') || 'Aucune précision'}
-                  </Text>
-                </View>
-              );
-            })
+                return (
+                  <View key={preference.member_id} style={styles.memberResponse}>
+                    <Text style={styles.memberResponseText}>
+                      {memberName} : {details.join(' · ') || 'Aucune précision'}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
           )}
         </View>
       )}
@@ -633,277 +784,296 @@ export default function PlanningScreen() {
       {!mealWishesAvailable && (
         <View style={styles.notice}>
           <Text style={styles.noticeText}>
-            Les envies de repas seront activées après application de la migration Supabase préparée.
+            Les envies de repas arrivent bientôt.
           </Text>
         </View>
       )}
 
-      <View style={styles.weekGrid}>
+      <View
+        style={[
+          styles.weekGrid,
+          { flexDirection: isTablet ? 'row' : 'column', gap: isTablet ? 16 : 14 },
+        ]}
+      >
         {days.map((day, dayIndex) => {
-        const dayMeals = meals.filter(meal =>
-          getSurveyMealsForDay(dayIndex).some(slotMeal => slotMeal.id === meal.id)
-        );
+          const dayMeals = meals.filter(meal =>
+            getSurveyMealsForDay(dayIndex).some(slotMeal => slotMeal.id === meal.id)
+          );
 
-        return (
-          <View key={`${day}-${dayIndex}`} style={styles.dayColumn}>
-            <View style={styles.dayHeader}>
-              <Text style={styles.dayName}>{day}</Text>
-              <Text style={styles.dayDate}>{week.startKey}</Text>
-            </View>
-
-            {dayMeals.map(meal => {
-            const key = `${dayIndex}-${meal.id}`;
-            const responseKey = `${dayIndex}-${meal.id}-${currentMember?.id}`;
-
-            const response = responses[responseKey] || {
-              status: 'uncertain' as Status,
-              guests: 0,
-              mealWish: '',
-            };
-
-            const summary = buildMealSummary(dayIndex, meal.id);
-
-            return (
-              <Pressable
-                key={meal.id}
-                style={[
-                  styles.mealCard,
-                  {
-                    backgroundColor: meal.backgroundColor,
-                    borderLeftColor: meal.accentColor,
-                  },
-                ]}
-                disabled={surveyClosed || savingKey === responseKey || savingKey === key}
-              >
-                <View style={styles.mealCardHeader}>
-                  <Text style={[styles.mealEmoji, { color: meal.accentColor }]}>
-                    {meal.emoji}
-                  </Text>
-                  <Text style={[styles.mealTitle, { color: meal.accentColor }]}>
-                    {meal.label}
-                  </Text>
-
-                {(summary.uncertain > 0 || summary.absent > 0) && (
-                  <View style={styles.incompleteBadge}>
-                    <Text style={styles.incompleteBadgeText}>
-                      {summary.uncertain > 0 ? '⚠' : '✓'}
-                    </Text>
-                  </View>
-                )}
-
+          return (
+            <View key={`${day}-${dayIndex}`} style={styles.dayColumn}>
+              <View style={styles.dayHeader}>
+                <Text style={styles.dayName}>{day}</Text>
+                <Text style={styles.dayDate}>
+                  {formatDayDate(week.startKey, dayIndex)}
+                </Text>
               </View>
 
-              <View style={styles.mealBody}>
-                <View style={styles.myResponseSection}>
-                  <Text style={styles.sectionLabel}>Ta présence</Text>
-                  <View style={styles.statusRow}>
-                    {([
-                      ['present', 'Présent'],
-                      ['absent', 'Absent'],
-                      ['uncertain', 'Incertain'],
-                    ] as [Status, string][]).map(([status, label]) => (
-                      <Pressable
-                        key={status}
-                        style={[
-                          styles.statusChip,
-                          response.status === status && styles.statusChipSelected,
-                          response.status === status &&
-                            status === 'absent' && styles.statusChipAbsent,
-                          response.status === status &&
-                            status === 'uncertain' && styles.statusChipUncertain,
-                        ]}
-                        disabled={surveyClosed || savingKey === responseKey}
-                        onPress={() =>
-                          updateResponseDraft(dayIndex, meal.id, { status })
-                        }
-                      >
-                        <Text style={[styles.statusChipText, response.status === status && styles.statusChipTextSelected]}>
-                          {label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
+              {dayMeals.map(meal => {
+                const key = `${dayIndex}-${meal.id}`;
+                const responseKey = `${dayIndex}-${meal.id}-${currentMember?.id}`;
 
-                  <View style={styles.guestsSection}>
-                    <Text style={styles.sectionLabel}>Invités supplémentaires</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={String(response.guests)}
-                      keyboardType="number-pad"
-                      onChangeText={value =>
-                        updateResponseDraft(dayIndex, meal.id, {
-                          guests:
-                            Number(value.replace(/[^0-9]/g, '')) || 0,
-                        })
-                      }
-                      editable={!surveyClosed}
-                      placeholder="0"
-                    />
-                  </View>
+                const response = responses[responseKey] || {
+                  status: 'uncertain' as Status,
+                  guests: 0,
+                  mealWish: '',
+                };
 
-                  {response.status !== 'uncertain' && (
-                    <Pressable
-                      style={styles.deleteResponseButton}
-                      disabled={surveyClosed}
-                      onPress={() => {
-                        Alert.alert(
-                          'Supprimer la réponse ?',
-                          'Ta présence et tes invités seront retirés pour ce repas.',
-                          [
-                            { text: 'Annuler', style: 'cancel' },
-                            {
-                              text: 'Supprimer',
-                              style: 'destructive',
-                              onPress: () =>
-                                void deleteResponse(dayIndex, meal.id),
-                            },
-                          ]
-                        );
-                      }}
-                    >
-                      <Text style={styles.deleteResponseText}>
-                        Supprimer ma réponse
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
+                const summary = buildMealSummary(dayIndex, meal.id);
+                const hasSavedResponse = Boolean(responses[responseKey]);
 
-                <View style={styles.mealWishSection}>
-                  <Text style={styles.sectionLabel}>Envie pour ce repas</Text>
-
-                  <TextInput
+                return (
+                  <View
+                    key={meal.id}
                     style={[
-                      styles.input,
-                      !mealWishesAvailable && styles.readOnly,
-                      surveyClosed && styles.readOnly,
+                      styles.mealCard,
+                      {
+                        backgroundColor: meal.backgroundColor,
+                        borderLeftColor: meal.accentColor,
+                      },
                     ]}
-                    value={response.mealWish}
-                    onChangeText={mealWish =>
-                      updateResponseDraft(dayIndex, meal.id, { mealWish })
-                    }
-                    editable={mealWishesAvailable && !surveyClosed}
-                    placeholder={
-                      mealWishesAvailable
-                        ? 'Ex. : pâtes, soupe…'
-                        : 'Migration Supabase requise'
-                    }
-                  />
-
-                  <Pressable
-                    style={[
-                      styles.validateButton,
-                      savingKey === responseKey && styles.validateButtonDisabled,
-                      surveyClosed && styles.validateButtonDisabled,
-                    ]}
-                    disabled={surveyClosed || savingKey === responseKey}
-                    onPress={() => void saveResponse(dayIndex, meal.id)}
                   >
-                    {savingKey === responseKey ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
-                      <Text style={styles.validateButtonText}>
-                        Valider ma réponse
+                    <View style={styles.mealCardHeader}>
+                      <Text style={[styles.mealEmoji, { color: meal.accentColor }]}>
+                        {meal.emoji}
                       </Text>
-                    )}
-                  </Pressable>
-                </View>
-
-                <View style={styles.participationSection}>
-                  <Text style={styles.sectionLabel}>Qui vient ?</Text>
-                  <Text style={styles.participationCount}>
-                    {summary.people} personne(s) confirmée(s)
-                  </Text>
-                  {summary.uncertain > 0 && (
-                    <Text style={styles.uncertainText}>
-                      {summary.uncertain} réponse(s) incertaine(s)
-                    </Text>
-                  )}
-                  {summary.absent > 0 && (
-                    <Text style={styles.absentText}>
-                      {summary.absent} absent(e)(s)
-                    </Text>
-                  )}
-                </View>
-
-                {admin && (
-                  <View style={styles.adminResponsesSection}>
-                    <Text style={styles.sectionLabel}>Réponses des membres</Text>
-                    {memberLoadError ? (
-                      <Text style={styles.errorText}>
-                        Liste des membres indisponible : {memberLoadError}
+                      <Text style={[styles.mealTitle, { color: meal.accentColor }]}>
+                        {meal.label}
                       </Text>
-                    ) : (
-                      members.map(member => {
-                        const memberResponse = responses[`${key}-${member.id}`];
 
-                        const statusLabels: Record<Status, string> = {
-                          present: 'Présent',
-                          absent: 'Absent',
-                          uncertain: 'Incertain',
-                        };
+                      {(summary.uncertain > 0 || summary.absent > 0) && (
+                        <View style={styles.incompleteBadge}>
+                          <Text style={styles.incompleteBadgeText}>
+                            {summary.uncertain > 0 ? '⚠' : '✓'}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
 
-                        return (
-                          <View key={member.id} style={styles.memberResponse}>
-                            <Text style={styles.memberResponseText}>
-                              {member.name} : {memberResponse
-                                ? `${statusLabels[memberResponse.status]}${memberResponse.status === 'present' && memberResponse.guests > 0 ? ` · ${memberResponse.guests} invité(s)` : ''}`
-                                : 'Sans réponse'}
-                            </Text>
-
-                            {memberResponse?.mealWish ? (
-                              <Text style={styles.memberWish}>
-                                Envie : {memberResponse.mealWish}
+                    <View style={styles.mealBody}>
+                      <View style={styles.myResponseSection}>
+                        <Text style={styles.sectionLabel}>Ta présence</Text>
+                        <View style={styles.statusRow}>
+                          {([
+                            ['present', 'Présent'],
+                            ['absent', 'Absent'],
+                            ['uncertain', 'Incertain'],
+                          ] as [Status, string][]).map(([status, label]) => (
+                            <Pressable
+                              key={status}
+                              style={[
+                                styles.statusChip,
+                                response.status === status && styles.statusChipSelected,
+                                response.status === status &&
+                                  status === 'absent' && styles.statusChipAbsent,
+                                response.status === status &&
+                                  status === 'uncertain' && styles.statusChipUncertain,
+                              ]}
+                              disabled={surveyClosed || savingKey === responseKey}
+                              onPress={() =>
+                                updateResponseDraft(dayIndex, meal.id, { status })
+                              }
+                            >
+                              <Text style={[styles.statusChipText, response.status === status && styles.statusChipTextSelected]}>
+                                {label}
                               </Text>
-                            ) : null}
-                          </View>
-                        );
-                      })
-                    )}
+                            </Pressable>
+                          ))}
+                        </View>
+
+                        <View style={styles.guestsSection}>
+                          <Text style={styles.sectionLabel}>Invités supplémentaires</Text>
+                          <TextInput
+                            style={styles.input}
+                            value={guestsText[responseKey] ?? String(response.guests)}
+                            keyboardType="number-pad"
+                            onChangeText={value => {
+                              const sanitized = value.replace(/[^0-9]/g, '');
+                              setGuestsText(previous => ({
+                                ...previous,
+                                [responseKey]: sanitized,
+                              }));
+                              updateResponseDraft(dayIndex, meal.id, {
+                                guests: Number(sanitized) || 0,
+                              });
+                            }}
+                            editable={!surveyClosed && savingKey !== responseKey}
+                            placeholder="0"
+                          />
+                        </View>
+
+                        {hasSavedResponse && !surveyClosed && (
+                          confirmDeleteKey === responseKey ? (
+                            <View style={styles.confirmDeleteRow}>
+                              <Text style={styles.confirmDeleteText}>
+                                Supprimer ta réponse pour ce repas ?
+                              </Text>
+                              <View style={styles.confirmDeleteButtons}>
+                                <Pressable
+                                  style={styles.confirmDeleteCancel}
+                                  disabled={savingKey === responseKey}
+                                  onPress={() => setConfirmDeleteKey(null)}
+                                >
+                                  <Text style={styles.confirmDeleteCancelText}>Annuler</Text>
+                                </Pressable>
+                                <Pressable
+                                  style={styles.confirmDeleteConfirm}
+                                  disabled={savingKey === responseKey}
+                                  onPress={() => void deleteResponse(dayIndex, meal.id)}
+                                >
+                                  <Text style={styles.confirmDeleteConfirmText}>Supprimer</Text>
+                                </Pressable>
+                              </View>
+                            </View>
+                          ) : (
+                            <Pressable
+                              style={styles.deleteResponseButton}
+                              onPress={() => setConfirmDeleteKey(responseKey)}
+                            >
+                              <Text style={styles.deleteResponseText}>
+                                Supprimer ma réponse
+                              </Text>
+                            </Pressable>
+                          )
+                        )}
+                      </View>
+
+                      <View style={styles.mealWishSection}>
+                        <Text style={styles.sectionLabel}>Envie pour ce repas</Text>
+
+                        <TextInput
+                          style={[
+                            styles.input,
+                            !mealWishesAvailable && styles.readOnly,
+                            surveyClosed && styles.readOnly,
+                          ]}
+                          value={response.mealWish}
+                          onChangeText={mealWish =>
+                            updateResponseDraft(dayIndex, meal.id, { mealWish })
+                          }
+                          editable={mealWishesAvailable && !surveyClosed}
+                          placeholder={
+                            mealWishesAvailable
+                              ? 'Ex. : pâtes, soupe…'
+                              : 'Bientôt disponible'
+                          }
+                        />
+
+                        <Pressable
+                          style={[
+                            styles.validateButton,
+                            savingKey === responseKey && styles.validateButtonDisabled,
+                            surveyClosed && styles.validateButtonDisabled,
+                          ]}
+                          disabled={surveyClosed || savingKey === responseKey}
+                          onPress={() => void saveResponse(dayIndex, meal.id)}
+                        >
+                          {savingKey === responseKey ? (
+                            <ActivityIndicator color="#FFFFFF" size="small" />
+                          ) : (
+                            <Text style={styles.validateButtonText}>
+                              Valider ma réponse
+                            </Text>
+                          )}
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.participationSection}>
+                        <Text style={styles.sectionLabel}>Qui vient ?</Text>
+                        <Text style={styles.participationCount}>
+                          {summary.people} {summary.people > 1 ? 'personnes confirmées' : 'personne confirmée'}
+                        </Text>
+                        {summary.uncertain > 0 && (
+                          <Text style={styles.uncertainText}>
+                            {summary.uncertain} {summary.uncertain > 1 ? 'réponses incertaines' : 'réponse incertaine'}
+                          </Text>
+                        )}
+                        {summary.absent > 0 && (
+                          <Text style={styles.absentText}>
+                            {summary.absent} {summary.absent > 1 ? 'absents' : 'absent'}
+                          </Text>
+                        )}
+                      </View>
+
+                      {admin && (
+                        <View style={styles.adminResponsesSection}>
+                          <Text style={styles.sectionLabel}>Réponses des membres</Text>
+                          {memberLoadError ? (
+                            <Text style={styles.errorText}>
+                              {memberLoadError}
+                            </Text>
+                          ) : (
+                            members.map(member => {
+                              const memberResponse = responses[`${key}-${member.id}`];
+
+                              const statusLabels: Record<Status, string> = {
+                                present: 'Présent',
+                                absent: 'Absent',
+                                uncertain: 'Incertain',
+                              };
+
+                              return (
+                                <View key={member.id} style={styles.memberResponse}>
+                                  <Text style={styles.memberResponseText}>
+                                    {member.name} : {memberResponse
+                                      ? `${statusLabels[memberResponse.status]}${memberResponse.status === 'present' && memberResponse.guests > 0 ? ` · ${memberResponse.guests} ${memberResponse.guests > 1 ? 'invités' : 'invité'}` : ''}`
+                                      : 'Sans réponse'}
+                                  </Text>
+
+                                  {memberResponse?.mealWish ? (
+                                    <Text style={styles.memberWish}>
+                                      Envie : {memberResponse.mealWish}
+                                    </Text>
+                                  ) : null}
+                                </View>
+                              );
+                            })
+                          )}
+                        </View>
+                      )}
+
+                      <View style={styles.menuSection}>
+                        <Text style={styles.sectionLabel}>Plat prévu</Text>
+                        <TextInput
+                          style={[
+                            styles.input,
+                            !admin && styles.readOnly,
+                            surveyClosed && styles.readOnly,
+                          ]}
+                          value={menus[key] || ''}
+                          editable={admin && !surveyClosed}
+                          onChangeText={value => {
+                            dirtyMenuKeys.current.add(key);
+                            setMenus(previous => ({ ...previous, [key]: value }));
+                          }}
+                          onEndEditing={() =>
+                            void saveMenu(dayIndex, meal.id, menus[key] || '')
+                          }
+                          placeholder={
+                            !admin
+                              ? 'Pas encore de plat prévu'
+                              : 'Saisir le plat prévu…'
+                          }
+                        />
+
+                        {savingKey === key && (
+                          <Text style={styles.savingText}>Sauvegarde…</Text>
+                        )}
+
+                        {!admin && (
+                          <Text style={styles.hint}>
+                            Seul l’administrateur peut modifier le menu.
+                          </Text>
+                        )}
+                      </View>
+                    </View>
                   </View>
-                )}
-
-                <View style={styles.menuSection}>
-                  <Text style={styles.sectionLabel}>Plat prévu</Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      !admin && styles.readOnly,
-                      surveyClosed && styles.readOnly,
-                    ]}
-                    value={menus[key] || ''}
-                    editable={admin && !surveyClosed}
-                    onChangeText={value =>
-                      setMenus(previous => ({ ...previous, [key]: value }))
-                    }
-                    onEndEditing={() =>
-                      void saveMenu(dayIndex, meal.id, menus[key] || '')
-                    }
-                    placeholder={
-                      !admin
-                        ? 'Pas encore de plat prévu'
-                        : 'Saisir le plat prévu…'
-                    }
-                  />
-
-                  {savingKey === key && (
-                    <Text style={styles.savingText}>Sauvegarde…</Text>
-                  )}
-
-                  {!admin && (
-                    <Text style={styles.hint}>
-                      Seul l’administrateur peut modifier le menu.
-                    </Text>
-                  )}
-                </View>
-              </View>
-            </Pressable>
-            );
-          })}
-          </View>
-        );
-          </View>
-        );
-      })}
+                );
+              })}
+            </View>
+          );
+        })}
+      </View>
     </ScrollView>
   );
 }
@@ -922,6 +1092,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 12,
+    padding: 24,
   },
   loadingText: {
     color: '#526B59',
@@ -938,6 +1109,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 5,
+  },
+  retryButton: {
+    backgroundColor: '#315B45',
+    borderRadius: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    marginTop: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 14,
   },
   header: {
     flexDirection: 'row',
@@ -1000,6 +1183,40 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 10,
   },
+  feedback: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 14,
+    borderRadius: 13,
+    marginBottom: 14,
+    borderWidth: 1,
+  },
+  feedbackSuccess: {
+    backgroundColor: '#E8F0E7',
+    borderColor: '#B9D2B4',
+  },
+  feedbackError: {
+    backgroundColor: '#FBEDEB',
+    borderColor: '#EFC4BF',
+  },
+  feedbackInfo: {
+    backgroundColor: '#FDF3E8',
+    borderColor: '#F0E0C8',
+  },
+  feedbackText: {
+    flex: 1,
+    color: '#263D32',
+    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  feedbackClose: {
+    color: '#526B59',
+    fontWeight: '800',
+    fontSize: 14,
+  },
   notice: {
     backgroundColor: '#E8F0E7',
     padding: 14,
@@ -1036,7 +1253,6 @@ const styles = StyleSheet.create({
   },
   quickActionButton: {
     flex: 1,
-    minWidth: IS_TABLET ? 140 : 120,
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 12,
@@ -1079,6 +1295,13 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
   },
+  adminCardBody: {
+    padding: 16,
+    paddingTop: 10,
+  },
+  adminCardHint: {
+    padding: 16,
+  },
   adminResponsesSection: {
     marginTop: 12,
     paddingTop: 10,
@@ -1102,8 +1325,8 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   weekGrid: {
-    flexDirection: IS_TABLET ? 'row' : 'column',
-    gap: IS_TABLET ? 16 : 14,
+    flexDirection: 'column',
+    gap: 14,
   },
   dayColumn: {
     flex: 1,
@@ -1139,17 +1362,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7F8F4',
     borderRadius: 14,
     padding: 14,
-    marginBottom: 12,
+    margin: 12,
+    marginTop: 12,
     borderLeftWidth: 4,
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
-  },
-  mealCardHasResponses: {
-    borderColor: '#315B45',
-    borderWidth: 1,
   },
   mealCardHeader: {
     flexDirection: 'row',
@@ -1161,9 +1381,11 @@ const styles = StyleSheet.create({
     fontSize: 24,
   },
   mealTitle: {
+    flex: 1,
     fontSize: 16,
     fontWeight: '800',
     color: '#263D32',
+    marginLeft: 8,
   },
   incompleteBadge: {
     backgroundColor: '#A47A35',
@@ -1290,6 +1512,45 @@ const styles = StyleSheet.create({
     color: '#B45D54',
     fontSize: 11,
     fontWeight: '700',
+  },
+  confirmDeleteRow: {
+    marginTop: 8,
+    gap: 8,
+  },
+  confirmDeleteText: {
+    color: '#263D32',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  confirmDeleteButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  confirmDeleteCancel: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E1E8E0',
+    alignItems: 'center',
+  },
+  confirmDeleteCancelText: {
+    color: '#526B59',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  confirmDeleteConfirm: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#B45D54',
+    alignItems: 'center',
+  },
+  confirmDeleteConfirmText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
   },
   savingText: {
     color: '#789078',

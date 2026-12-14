@@ -8,17 +8,17 @@ import {
 // Hiver : Paris = UTC+1 ; été : Paris = UTC+2 (changement le 29/03/2026).
 
 describe('isSummaryRetryWindow — dimanche soir', () => {
-  it('accepte dès 17:00 Paris (16:00 UTC en hiver)', () => {
-    expect(isSummaryRetryWindow(new Date('2026-11-29T15:59:59Z'))).toBe(false);
-    expect(isSummaryRetryWindow(new Date('2026-11-29T16:00:00Z'))).toBe(true);
+  it('accepte dès 18:00 Paris (17:00 UTC en hiver)', () => {
+    expect(isSummaryRetryWindow(new Date('2026-11-29T16:59:59Z'))).toBe(false);
+    expect(isSummaryRetryWindow(new Date('2026-11-29T17:00:00Z'))).toBe(true);
   });
 
   it('accepte toute la soirée et la nuit du dimanche', () => {
     expect(isSummaryRetryWindow(new Date('2026-11-29T22:59:00Z'))).toBe(true);
   });
 
-  it('refuse le dimanche avant 17:00 Paris', () => {
-    expect(isSummaryRetryWindow(new Date('2026-11-29T15:00:00Z'))).toBe(false);
+  it('refuse le dimanche avant 18:00 Paris', () => {
+    expect(isSummaryRetryWindow(new Date('2026-11-29T16:00:00Z'))).toBe(false);
   });
 
   it('refuse le dimanche midi, peu importe la saison', () => {
@@ -51,13 +51,10 @@ describe('isSummaryRetryWindow — autres jours', () => {
 });
 
 describe('isSummaryRetryWindow — changements d\'heure été / hiver', () => {
-  it('fenêtre en heure de Paris stable à travers le passage hiver -> été', () => {
-  // Dimanche 25 octobre 2026 : le 29/03/2026 est déjà en été (UTC+2).
-  // Dimanche soir en été : 17:00 Paris = 15:00 UTC.
-  expect(isSummaryRetryWindow(new Date('2026-08-02T14:59:59Z'))).toBe(false);
-  expect(isSummaryRetryWindow(new Date('2026-08-02T15:00:00Z'))).toBe(true);
-  // En hiver : 17:00 Paris = 16:00 UTC (testé ci-dessus).
-});
+  it('garde 18:00 Paris lors du passage hiver/été', () => {
+    expect(isSummaryRetryWindow(new Date('2026-08-02T15:59:59Z'))).toBe(false);
+    expect(isSummaryRetryWindow(new Date('2026-08-02T16:00:00Z'))).toBe(true);
+  });
 });
 
 describe('getSummaryWindowParts', () => {

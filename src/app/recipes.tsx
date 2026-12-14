@@ -14,9 +14,10 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useCurrentMember } from '@/contexts/UserContext';
 import { parseOptionalMinutes, parseRecipeIngredients } from '@/lib/recipe-input';
-import { getParisWeek, isResponsesClosed } from '@/lib/week';
+import { getParisWeek, isSurveyPeriodClosed } from '@/lib/week';
 import { MEALS } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
+import { SURVEY_DAYS } from '@/lib/survey-slots';
 
 type RecipeCategory =
   | 'starter'
@@ -57,15 +58,7 @@ type AssignmentRow = {
 
 type Recipe = RecipeRow & { ingredients: IngredientRow[] };
 
-const DAYS = [
-  'Lundi',
-  'Mardi',
-  'Mercredi',
-  'Jeudi',
-  'Vendredi',
-  'Samedi',
-  'Dimanche',
-];
+const DAYS = SURVEY_DAYS;
 const RECIPE_CATEGORIES: { id: RecipeCategory; label: string }[] = [
   { id: 'starter', label: 'Entrée' },
   { id: 'main', label: 'Plat' },
@@ -92,7 +85,8 @@ export default function RecipesScreen() {
   const familyId = currentMember?.familyId;
   const isAdmin = currentMember?.role === 'admin';
   const [now, setNow] = useState(() => new Date());
-  const weekStart = getParisWeek(now).startKey;
+  const week = getParisWeek(now);
+  const weekStart = week.startKey;
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -115,7 +109,7 @@ export default function RecipesScreen() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<RecipeCategory | 'all'>('all');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-  const responsesClosed = isResponsesClosed(now);
+  const responsesClosed = isSurveyPeriodClosed(weekStart, now);
 
   const visibleRecipes = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('fr-FR');
@@ -200,7 +194,14 @@ export default function RecipesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [familyId, weekStart]);
+  }, [
+    familyId,
+    setAssignments,
+    setError,
+    setMigrationMissing,
+    setRecipes,
+    weekStart,
+  ]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -369,10 +370,10 @@ export default function RecipesScreen() {
 
   async function assignRecipe(dayIndex: number, mealId: string, recipeId: string) {
     if (!familyId || !isAdmin) return;
-    if (responsesClosed) {
+    if (isSurveyPeriodClosed(weekStart, new Date())) {
       Alert.alert(
         'Menus verrouillés',
-        'Les recettes ne peuvent plus être affectées après jeudi à 14 h (Europe/Paris).'
+        `Les recettes de cette période ne peuvent plus être affectées après le jeudi ${week.endKey} à 14 h (Europe/Paris).`
       );
       return;
     }
@@ -406,10 +407,10 @@ export default function RecipesScreen() {
 
   async function clearAssignment(dayIndex: number, mealId: string) {
     if (!familyId || !isAdmin) return;
-    if (responsesClosed) {
+    if (isSurveyPeriodClosed(weekStart, new Date())) {
       Alert.alert(
         'Menus verrouillés',
-        'Les recettes ne peuvent plus être modifiées après jeudi à 14 h (Europe/Paris).'
+        `Les recettes de cette période ne peuvent plus être modifiées après le jeudi ${week.endKey} à 14 h (Europe/Paris).`
       );
       return;
     }
@@ -782,11 +783,11 @@ export default function RecipesScreen() {
               </Text>
               {responsesClosed ? (
             <Text style={styles.hint}>
-              Les affectations de recettes sont verrouillées depuis jeudi à 14 h (Europe/Paris).
+              Les affectations de cette période sont verrouillées depuis jeudi {week.endKey} à 14 h (Europe/Paris).
             </Text>
               ) : null}
               {DAYS.map((day, dayIndex) => (
-            <View key={day} style={styles.card}>
+            <View key={`${day}-${dayIndex}`} style={styles.card}>
               <Text style={styles.cardTitle}>{day}</Text>
               {MEALS.map(meal => {
                 const key = `${dayIndex}-${meal.id}`;

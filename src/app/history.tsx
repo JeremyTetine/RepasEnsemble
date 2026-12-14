@@ -13,6 +13,8 @@ import { useCurrentMember } from '@/contexts/UserContext';
 import {
   buildMealHistory,
   formatWeekRange,
+  getHistoryDayLabel,
+  getWeekEndKey,
   HistoryMenuRow,
   HistoryResponseRow,
   HistoryWeek,
@@ -21,24 +23,8 @@ import { getParisWeek } from '@/lib/week';
 import { MEALS } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 
-const DAYS = [
-  'Lundi',
-  'Mardi',
-  'Mercredi',
-  'Jeudi',
-  'Vendredi',
-  'Samedi',
-  'Dimanche',
-];
-
 function getMealLabel(mealId: string) {
   return MEALS.find(meal => meal.id === mealId)?.label || mealId;
-}
-
-function getWeekEndKey(weekStart: string) {
-  const start = new Date(`${weekStart}T12:00:00Z`);
-  start.setUTCDate(start.getUTCDate() + 6);
-  return start.toISOString().slice(0, 10);
 }
 
 export default function HistoryScreen() {
@@ -112,7 +98,7 @@ export default function HistoryScreen() {
         <Text style={styles.eyebrow}>MÉMOIRE DES REPAS</Text>
         <Text style={styles.title}>Historique</Text>
         <Text style={styles.subtitle}>
-          Retrouve les plats servis et le nombre de convives des semaines
+          Retrouve les plats servis et le nombre de convives des périodes
           précédentes.
         </Text>
 
@@ -130,9 +116,9 @@ export default function HistoryScreen() {
           </View>
         ) : weeks.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Aucune semaine passée</Text>
+            <Text style={styles.emptyTitle}>Aucune période passée</Text>
             <Text style={styles.emptyText}>
-              Les semaines terminées apparaîtront ici avec les plats prévus et
+              Les périodes terminées apparaîtront ici avec les plats prévus et
               les présences confirmées.
             </Text>
           </View>
@@ -153,7 +139,7 @@ export default function HistoryScreen() {
                   style={styles.mealRow}
                 >
                   <Text style={styles.mealDay}>
-                    {DAYS[meal.dayIndex] || 'Jour'} ·{' '}
+                    {getHistoryDayLabel(week.weekStart, meal.dayIndex)} ·{' '}
                     {getMealLabel(meal.mealId)}
                   </Text>
                   <Text style={styles.mealDish}>

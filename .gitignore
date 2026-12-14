@@ -11,6 +11,7 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
+backups/
 
 # Native
 .kotlin/
@@ -46,3 +47,14 @@ example
 # generated native folders
 /ios
 /android
+
+# Generated local builds
+/dist-ios/
+/dist-web/
+
+# Supabase local temporary files
+/supabase/.temp/
+
+# Local QA captures and raw logs
+/qa/*.png
+/qa/*.txt

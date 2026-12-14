@@ -1,30 +1,34 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import CalendarDateTimeFields from '@/components/calendar-date-time-fields';
+import { useCurrentMember } from '@/contexts/UserContext';
 import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    addCalendarMonths,
+    formatDateKey,
+    getMonthGrid,
+    getParisDateKey,
+    getParisTimeKey,
+    getWeekDays,
+    parseCalendarDateTime,
+} from '@/lib/calendar';
+import {
+    buildCalendarEventPayload,
+    getCalendarEventValidationError,
+    type CalendarEventCategory,
+    type CalendarEventDraft,
+} from '@/lib/calendar-event-form';
+import { supabase } from '@/lib/supabase';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    Alert,
+    Modal,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useCurrentMember } from '@/contexts/UserContext';
-import CalendarDateTimeFields from '@/components/calendar-date-time-fields';
-import {
-  addCalendarMonths,
-  formatDateKey,
-  getMonthGrid,
-  getParisDateKey,
-  getParisTimeKey,
-  getWeekDays,
-  isValidCalendarDate,
-  isValidCalendarTime,
-  parseCalendarDateTime,
-} from '@/lib/calendar';
-import { supabase } from '@/lib/supabase';
 
 const WEEKDAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -36,7 +40,7 @@ const EVENT_CATEGORIES = [
   { id: 'other', label: 'Autre', color: '#69736D', background: '#EEF0EE' },
 ] as const;
 
-type EventCategory = (typeof EVENT_CATEGORIES)[number]['id'];
+type EventCategory = CalendarEventCategory;
 type CalendarMode = 'month' | 'week';
 type ModalMode = 'details' | 'form' | null;
 
@@ -61,17 +65,7 @@ type FamilyMemberOption = {
   role: 'admin' | 'member';
 };
 
-type EventDraft = {
-  title: string;
-  description: string;
-  date: string;
-  startTime: string;
-  endTime: string | null;
-  location: string;
-  participantMemberIds: string[];
-  category: EventCategory;
-  reminderMinutes: number | null;
-};
+type EventDraft = CalendarEventDraft;
 
 const REMINDER_OPTIONS = [
   { label: 'Aucun', value: null },
@@ -147,6 +141,9 @@ export default function CalendarScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<ModalMode>(null);
   const [selectedEvent, setSelectedEvent] = useState<FamilyEvent | null>(null);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -165,13 +162,17 @@ export default function CalendarScreen() {
     formatDateKey(weekDays[6])
   )}`;
 
-  const loadCalendar = useCallback(async () => {
+  const loadCalendar = useCallback(async (dateKey?: string) => {
     if (!familyId) return;
 
+    const calendarDate = dateKey
+      ? parseCalendarDateTime(dateKey)
+      : visibleDate;
+    const calendarSelectedDateKey = dateKey || selectedDateKey;
     const calendarDays =
       mode === 'month'
-        ? getMonthGrid(visibleDate)
-        : getWeekDays(parseCalendarDateTime(selectedDateKey));
+        ? getMonthGrid(calendarDate)
+        : getWeekDays(parseCalendarDateTime(calendarSelectedDateKey));
     const rangeStart = formatDateKey(calendarDays[0]);
     const rangeEnd = formatDateKey(calendarDays[calendarDays.length - 1]);
 
@@ -222,7 +223,7 @@ export default function CalendarScreen() {
 
   useEffect(() => {
     if (!familyId) return;
-    void Promise.resolve().then(loadCalendar);
+    void Promise.resolve().then(() => loadCalendar());
 
     const channel = supabase
       .channel(`family-calendar-${familyId}`)
@@ -307,6 +308,8 @@ export default function CalendarScreen() {
     setSelectedEvent(null);
     setEditingEventId(null);
     setDraft(createDraft(date, currentMember?.id || null));
+    setSaveError(null);
+    setSaveNotice(null);
     setModalMode('form');
   }
 
@@ -331,60 +334,57 @@ export default function CalendarScreen() {
       category: event.category,
       reminderMinutes: event.reminder_minutes,
     });
+    setSaveError(null);
+    setSaveNotice(null);
     setModalMode('form');
   }
 
   async function saveEvent() {
-    if (!familyId) return;
-    if (!draft.title.trim()) {
-      Alert.alert('Titre manquant', 'Donne un titre à cet événement.');
-      return;
-    }
-    if (
-      !isValidCalendarDate(draft.date) ||
-      !isValidCalendarTime(draft.startTime) ||
-      (draft.endTime !== null && !isValidCalendarTime(draft.endTime))
-    ) {
-      Alert.alert(
-        'Date ou heure invalide',
-        'Vérifie la date et les heures de l’événement.'
-      );
-      return;
-    }
-    if (draft.endTime && draft.endTime <= draft.startTime) {
-      Alert.alert(
-        'Heure de fin invalide',
-        'L’heure de fin doit être après l’heure de début.'
-      );
-      return;
-    }
-    if (!draft.participantMemberIds.length) {
-      Alert.alert(
-        'Participant requis',
-        'Sélectionne au moins un membre de la famille.'
-      );
-      return;
-    }
-    if (!editingEventId && !authUserId) {
-      Alert.alert('Session manquante', 'Reconnecte-toi puis réessaie.');
+    if (savingRef.current) return;
+    setSaveError(null);
+    setSaveNotice(null);
+
+    const validationError = getCalendarEventValidationError(
+      draft,
+      members.map(member => member.id)
+    );
+    if (validationError) {
+      setSaveError(validationError);
       return;
     }
 
+    if (
+      !familyId ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(familyId)
+    ) {
+      setSaveError('Aucune famille valide n’est associée à cette session.');
+      return;
+    }
+    if (!currentMember || currentMember.familyId !== familyId) {
+      setSaveError('Ton appartenance à cette famille n’a pas pu être vérifiée.');
+      return;
+    }
+    if (!authUserId) {
+      setSaveError('Session utilisateur manquante. Reconnecte-toi puis réessaie.');
+      return;
+    }
+
+    savingRef.current = true;
     setSaving(true);
     try {
-      const eventData = {
-        title: draft.title.trim(),
-        description: draft.description.trim() || null,
-        event_date: draft.date,
-        start_time: draft.startTime,
-        end_time: draft.endTime,
-        location: draft.location.trim() || null,
-        participant_member_ids: Array.from(
-          new Set(draft.participantMemberIds)
-        ),
-        category: draft.category,
-        reminder_minutes: draft.reminderMinutes,
-      };
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+
+      const sessionUserId = sessionData.session?.user.id;
+      if (!sessionUserId) {
+        throw new Error('Session utilisateur introuvable. Reconnecte-toi puis réessaie.');
+      }
+      if (sessionUserId !== authUserId) {
+        throw new Error('La session a changé. Recharge la page puis réessaie.');
+      }
+
+      const eventData = buildCalendarEventPayload(draft);
 
       if (editingEventId) {
         const { data, error } = await supabase
@@ -404,22 +404,24 @@ export default function CalendarScreen() {
           .insert({
             ...eventData,
             family_id: familyId,
-            created_by: authUserId,
-          })
-          .select('id')
-          .single();
+            created_by: sessionUserId,
+          });
         if (error) throw error;
       }
 
       const newVisibleDate = parseCalendarDateTime(draft.date);
       setVisibleDate(newVisibleDate);
       setSelectedDateKey(draft.date);
+      await loadCalendar(draft.date);
       setModalMode(null);
       setSelectedEvent(null);
-      await loadCalendar();
+      setSaveNotice(
+        editingEventId ? 'Modifications enregistrées.' : 'Événement créé.'
+      );
     } catch (error) {
-      Alert.alert('Enregistrement impossible', errorMessage(error));
+      setSaveError(`Enregistrement impossible : ${errorMessage(error)}`);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -575,6 +577,19 @@ export default function CalendarScreen() {
         <Text style={styles.subtitle}>
           Retrouvez les activités et rendez-vous de toute la famille.
         </Text>
+        {saveNotice ? (
+          <View style={styles.successCard}>
+            <Text style={styles.successText}>{saveNotice}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Masquer le message de confirmation"
+              onPress={() => setSaveNotice(null)}
+              style={styles.dismissNoticeButton}
+            >
+              <Text style={styles.dismissNoticeText}>×</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={styles.viewToggle}>
           {([
@@ -888,8 +903,9 @@ export default function CalendarScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Fermer"
+                disabled={saving}
                 onPress={() => setModalMode(null)}
-                style={styles.closeButton}
+                style={[styles.closeButton, saving && styles.disabled]}
               >
                 <Text style={styles.closeText}>×</Text>
               </Pressable>
@@ -1042,18 +1058,24 @@ export default function CalendarScreen() {
                 Les rappels sont enregistrés, mais aucune notification n’est envoyée.
               </Text>
             </ScrollView>
+            {saveError ? (
+              <View accessibilityRole="alert" style={styles.saveErrorCard}>
+                <Text style={styles.saveErrorText}>{saveError}</Text>
+              </View>
+            ) : null}
             <View style={styles.formActions}>
               <Pressable
                 accessibilityRole="button"
+                disabled={saving}
                 onPress={() => setModalMode(null)}
-                style={styles.cancelButton}
+                style={[styles.cancelButton, saving && styles.disabled]}
               >
                 <Text style={styles.cancelText}>Annuler</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 disabled={saving}
-                onPress={() => void saveEvent()}
+                onPress={saveEvent}
                 style={[styles.saveButton, saving && styles.disabled]}
               >
                 {saving ? (
@@ -1086,6 +1108,19 @@ const styles = StyleSheet.create({
   eyebrow: { color: '#78847B', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
   title: { color: '#263D32', fontSize: 28, fontWeight: '800', marginTop: 4 },
   subtitle: { color: '#78847B', lineHeight: 20, marginTop: 6, marginBottom: 18 },
+  successCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#E8F0E7',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  successText: { color: '#315B45', fontWeight: '700', flex: 1 },
+  dismissNoticeButton: { paddingHorizontal: 8, paddingVertical: 2 },
+  dismissNoticeText: { color: '#315B45', fontSize: 22, lineHeight: 24 },
   viewToggle: {
     flexDirection: 'row',
     backgroundColor: '#E9EEE8',
@@ -1277,6 +1312,16 @@ const styles = StyleSheet.create({
   },
   errorTitle: { color: '#9B453E', fontWeight: '800' },
   errorText: { color: '#7D5B57', fontSize: 12, marginTop: 4 },
+  saveErrorCard: {
+    backgroundColor: '#FFF5F3',
+    borderColor: '#F0D8D4',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginHorizontal: 18,
+    marginTop: 4,
+  },
+  saveErrorText: { color: '#7D5B57', fontSize: 13, lineHeight: 18 },
   retryButton: { alignSelf: 'flex-start', paddingTop: 10 },
   retryText: { color: '#9B453E', fontWeight: '800' },
   modalBackdrop: {

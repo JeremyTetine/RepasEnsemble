@@ -1,4 +1,4 @@
-import { MEALS } from './meals';
+import { getSurveySlots } from './survey-slots';
 
 export type SummaryMember = {
   id: string;
@@ -60,16 +60,6 @@ export type WeeklySummary = {
   }[];
 };
 
-const DAYS = [
-  'Lundi',
-  'Mardi',
-  'Mercredi',
-  'Jeudi',
-  'Vendredi',
-  'Samedi',
-  'Dimanche',
-];
-
 export function buildWeeklySummary(input: {
   family: string;
   weekStart: string;
@@ -94,55 +84,53 @@ export function buildWeeklySummary(input: {
     );
   }
 
-  const slots = DAYS.flatMap((day, dayIndex) =>
-    MEALS.map(({ id: mealId, label: meal }) => {
-      const responses: WeeklySummarySlot['responses'] = input.members.map(member => {
-        const response = responseBySlot.get(
-          `${dayIndex}-${mealId}-${member.id}`
-        );
-        const guests =
-          response?.status === 'present'
-            ? Math.max(0, Math.trunc(response.guests || 0))
-            : 0;
-
-        return {
-          memberId: member.id,
-          memberName: member.name,
-          status: response?.status || 'no_response',
-          guests,
-        };
-      });
-
-      const suggestions = Array.from(
-        new Set(
-          input.responses
-            .filter(
-              response =>
-                response.day_index === dayIndex &&
-                response.meal_id === mealId &&
-                response.meal_wish?.trim()
-            )
-            .map(response => response.meal_wish!.trim())
-        )
+  const slots = getSurveySlots().map(({ day, dayIndex, mealId, meal }) => {
+    const responses: WeeklySummarySlot['responses'] = input.members.map(member => {
+      const response = responseBySlot.get(
+        `${dayIndex}-${mealId}-${member.id}`
       );
+      const guests =
+        response?.status === 'present'
+          ? Math.max(0, Math.trunc(response.guests || 0))
+          : 0;
 
       return {
-        dayIndex,
-        day,
-        mealId,
-        meal,
-        plannedDish: menuBySlot.get(`${dayIndex}-${mealId}`) || null,
-        suggestions,
-        totalPeople: responses.reduce(
-          (total, response) =>
-            total +
-            (response.status === 'present' ? 1 + response.guests : 0),
-          0
-        ),
-        responses,
+        memberId: member.id,
+        memberName: member.name,
+        status: response?.status || 'no_response',
+        guests,
       };
-    })
-  );
+    });
+
+    const suggestions = Array.from(
+      new Set(
+        input.responses
+          .filter(
+            response =>
+              response.day_index === dayIndex &&
+              response.meal_id === mealId &&
+              response.meal_wish?.trim()
+          )
+          .map(response => response.meal_wish!.trim())
+      )
+    );
+
+    return {
+      dayIndex,
+      day,
+      mealId,
+      meal,
+      plannedDish: menuBySlot.get(`${dayIndex}-${mealId}`) || null,
+      suggestions,
+      totalPeople: responses.reduce(
+        (total, response) =>
+          total +
+          (response.status === 'present' ? 1 + response.guests : 0),
+        0
+      ),
+      responses,
+    };
+  });
 
   const missingResponses = slots.reduce(
     (total, slot) =>

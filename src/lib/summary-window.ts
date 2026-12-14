@@ -1,10 +1,8 @@
 // Fenêtre d'envoi du récapitulatif hebdomadaire, partagée entre
 // l'Edge Function Deno (supabase/functions/weekly-summary) et les tests Vitest.
 //
-// Règle métier : le questionnaire ferme le jeudi 14:00 Europe/Paris
-// (migration 20261129220000_thursday_close.sql). Le récapitulatif
-// est envoyé le dimanche soir à partir de 17:00 Paris, avec de nouvelles
-// tentatives jusqu'au lundi 02:00 Paris (cron pg_cron en UTC, plus large).
+// Le récapitulatif est envoyé le dimanche soir à partir de 18:00 Paris,
+// avec de nouvelles tentatives jusqu'au lundi 02:00 Paris.
 
 const PARIS_TIME_ZONE = 'Europe/Paris';
 
@@ -43,7 +41,7 @@ export function getSummaryWindowParts(now: Date): SummaryWindowParts {
 export function isSummaryRetryWindow(now: Date): boolean {
   const { weekday, hour } = getSummaryWindowParts(now);
   return (
-    (weekday === 'Sun' && hour >= 17) ||
+    (weekday === 'Sun' && hour >= 18) ||
     (weekday === 'Mon' && hour < 2)
   );
 }

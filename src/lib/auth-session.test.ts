@@ -1,10 +1,72 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   consumeSignupSignInEvent,
+  getConfirmationInvitationToken,
+  getEmailConfirmationRedirectUrl,
   getConfirmedUser,
   signOutCurrentSession,
   signUpForManualLogin,
 } from './auth-session';
+
+describe('getEmailConfirmationRedirectUrl', () => {
+  it('uses the configured Preview origin for web confirmation', () => {
+    expect(
+      getEmailConfirmationRedirectUrl(
+        'web',
+        'https://repasensemble.expo.app',
+        'https://repasensemble--staging.expo.app',
+        () => 'unused',
+        'invite-token'
+      )
+    ).toBe(
+      'https://repasensemble--staging.expo.app/confirm-email?invitation_token=invite-token'
+    );
+  });
+
+  it('carries the invitation through email confirmation and rejects other routes', () => {
+    const confirmationUrl =
+      'https://repasensemble--staging.expo.app/confirm-email?invitation_token=invite-token';
+
+    expect(getConfirmationInvitationToken(confirmationUrl)).toBe(
+      'invite-token'
+    );
+    expect(
+      getConfirmationInvitationToken(
+        'https://repasensemble--staging.expo.app/?invitation_token=invite-token'
+      )
+    ).toBeNull();
+  });
+
+  it('uses a secure active local web origin when no app URL is configured', () => {
+    expect(
+      getEmailConfirmationRedirectUrl(
+        'web',
+        'http://localhost:8081',
+        '',
+        () => 'unused'
+      )
+    ).toBe('http://localhost:8081/confirm-email');
+  });
+
+  it('rejects insecure non-local web origins and supports native links', () => {
+    expect(() =>
+      getEmailConfirmationRedirectUrl(
+        'web',
+        'http://example.test',
+        undefined,
+        () => 'unused'
+      )
+    ).toThrow('HTTPS');
+    expect(
+      getEmailConfirmationRedirectUrl(
+        'ios',
+        null,
+        undefined,
+        path => `repasensemble://${path.replace(/^\//, '')}`
+      )
+    ).toBe('repasensemble://confirm-email');
+  });
+});
 
 describe('consumeSignupSignInEvent', () => {
   it('consumes only the automatic sign-in from signup', () => {

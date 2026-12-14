@@ -1,83 +1,170 @@
-import { useEffect, useState } from 'react';
+import { useCurrentMember } from '@/contexts/UserContext';
+import { authStorage } from '@/lib/auth-storage';
+import {
+  acceptFamilyInvitationOnce,
+  assertInvitationFamilyMatch,
+  InvitationAcceptedCleanupError,
+  getFamilyInvitationErrorMessage,
+  navigateToPlanningAfterInvitation,
+  savePendingFamilyInvitation,
+} from '@/lib/family-invitation';
+import { getConfirmedUser } from '@/lib/auth-session';
+import { registerPushToken } from '@/lib/notifications';
+import { supabase } from '@/lib/supabase';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCurrentMember } from '@/contexts/UserContext';
-import { supabase } from '@/lib/supabase';
-import { registerPushToken } from '@/lib/notifications';
-import { Image } from 'expo-image';
-import { authStorage } from '@/lib/auth-storage';
 
 export default function InviteScreen() {
-  const { token } = useLocalSearchParams<{ token?: string }>();
+  const { token: routeToken } = useLocalSearchParams<{
+    token?: string | string[];
+  }>();
+  const token =
+    typeof routeToken === 'string' ? routeToken.trim() || null : null;
   const { authUserId, setCurrentMember } = useCurrentMember();
   const [accepting, setAccepting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [acceptedInvitation, setAcceptedInvitation] = useState<{
+    userId: string;
+    token: string;
+    familyId: string;
+  } | null>(null);
+  const acceptanceInFlight = useRef(false);
+  const autoAcceptAttempted = useRef<string | null>(null);
+  const acceptedFamilyId =
+    acceptedInvitation?.userId === authUserId &&
+    acceptedInvitation.token === token
+      ? acceptedInvitation.familyId
+      : null;
 
-  useEffect(() => {
-    if (!token) {
-      Alert.alert('Invitation invalide', 'Ce lien ne contient aucun code.');
-      return;
-    }
-    if (!authUserId && typeof token === 'string') {
-      void authStorage.setItem('@repas_pending_invitation', token);
-    }
-  }, [authUserId, token]);
+  const missingTokenNotice = !token
+    ? 'Ce lien ne contient aucun code d’invitation.'
+    : null;
 
-  async function acceptInvitation() {
-    if (!token || typeof token !== 'string') return;
+  const acceptInvitation = useCallback(async () => {
+    if (!token || acceptanceInFlight.current) return;
+    acceptanceInFlight.current = true;
+
     if (!authUserId) {
-      router.replace('/');
+      try {
+        await savePendingFamilyInvitation(authStorage, token);
+        router.replace('/');
+      } catch (error) {
+        setNotice(
+          error instanceof Error
+            ? `Invitation non enregistrée : ${error.message}`
+            : 'Impossible de conserver ce lien sur cet appareil.'
+        );
+      } finally {
+        acceptanceInFlight.current = false;
+      }
       return;
     }
 
-    setAccepting(true);
+    let familyId = acceptedFamilyId;
     try {
-      const { data: familyId, error } = await supabase.rpc(
-        'accept_family_invitation',
-        { p_token: token }
-      );
-
-      if (error) throw error;
-      if (!familyId) throw new Error('Invitation non acceptée.');
-
-      const { data: member, error: memberError } = await supabase
-        .from('family_members')
-        .select('id, name, role, family_id')
-        .eq('auth_user_id', authUserId)
-        .maybeSingle();
-
-      if (memberError) throw memberError;
-      if (!member) throw new Error('Membre introuvable après l’invitation.');
-
-      setCurrentMember({
-        id: member.id,
-        name: member.name,
-        role: member.role === 'admin' ? 'admin' : 'member',
-        familyId: member.family_id,
-      });
-      try {
-        await registerPushToken(member.family_id, member.id);
-      } catch {
-        // Push registration remains optional until infrastructure is configured.
+      await savePendingFamilyInvitation(authStorage, token);
+      setAccepting(true);
+      const user = await getConfirmedUser(supabase.auth, authUserId);
+      if (!user) {
+        setNotice(
+          'Confirme ton adresse e-mail avant d’accepter cette invitation.'
+        );
+        return;
       }
-      Alert.alert('Bienvenue', 'Tu as rejoint la famille.');
-      router.replace('/');
-    } catch (error: any) {
-      Alert.alert(
-        'Invitation impossible',
-        error.message || 'Le lien est invalide, expiré ou déjà utilisé.'
+
+      try {
+        familyId = await acceptFamilyInvitationOnce(
+          authStorage,
+          token,
+          async invitationToken => {
+            const { data, error } = await supabase.rpc(
+              'accept_family_invitation',
+              { p_token: invitationToken }
+            );
+            if (error) throw error;
+            return typeof data === 'string' ? data : null;
+          },
+          user.id
+        );
+        setAcceptedInvitation({ userId: user.id, token, familyId });
+      } catch (error) {
+        if (error instanceof InvitationAcceptedCleanupError) {
+          familyId = error.familyId;
+          setAcceptedInvitation({ userId: user.id, token, familyId });
+        } else {
+          throw error;
+        }
+      }
+
+      if (!familyId) {
+        throw new Error('Supabase n’a pas confirmé la famille à rejoindre.');
+      }
+      const confirmedFamilyId = familyId;
+
+      const memberLoaded = await navigateToPlanningAfterInvitation(
+        confirmedFamilyId,
+        async () => {
+          const { data: member, error: memberError } = await supabase
+            .from('family_members')
+            .select('id, name, role, family_id')
+            .eq('auth_user_id', user.id)
+            .maybeSingle();
+
+          if (memberError) throw memberError;
+          if (!member) return false;
+          assertInvitationFamilyMatch(member.family_id, confirmedFamilyId);
+
+          setCurrentMember({
+            id: member.id,
+            name: member.name,
+            role: member.role === 'admin' ? 'admin' : 'member',
+            familyId: member.family_id,
+          });
+          try {
+            await registerPushToken(member.family_id, member.id);
+          } catch {
+            // Push registration remains optional until infrastructure is configured.
+          }
+          return true;
+        },
+        route => router.replace(route)
+      );
+      if (!memberLoaded) {
+        throw new Error('Membre introuvable après l’invitation.');
+      }
+    } catch (error: unknown) {
+      setNotice(
+        familyId
+          ? `Invitation acceptée, mais le planning n’a pas pu être chargé : ${
+              error instanceof Error
+                ? error.message
+                : 'réessaie de recharger l’application.'
+            }`
+          : getFamilyInvitationErrorMessage(error)
       );
     } finally {
       setAccepting(false);
+      acceptanceInFlight.current = false;
     }
-  }
+  }, [acceptedFamilyId, authUserId, setCurrentMember, token]);
+
+  useEffect(() => {
+    if (!authUserId || !token) return;
+
+    const attemptKey = JSON.stringify([authUserId, token]);
+    if (autoAcceptAttempted.current === attemptKey) return;
+    autoAcceptAttempted.current = attemptKey;
+    void acceptInvitation();
+  }, [acceptInvitation, authUserId, token]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -92,6 +179,15 @@ export default function InviteScreen() {
         <Text style={styles.subtitle}>
           Utilise ce lien uniquement si tu as été invité.
         </Text>
+        {missingTokenNotice ? (
+          <Text accessibilityRole="alert" style={styles.notice}>
+            {missingTokenNotice}
+          </Text>
+        ) : notice ? (
+          <Text accessibilityRole="alert" style={styles.notice}>
+            {notice}
+          </Text>
+        ) : null}
         <Pressable
           style={[styles.button, accepting && styles.disabled]}
           onPress={acceptInvitation}
@@ -100,7 +196,11 @@ export default function InviteScreen() {
           {accepting ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.buttonText}>Rejoindre la famille</Text>
+            <Text style={styles.buttonText}>
+              {acceptedFamilyId
+                ? 'Réessayer le chargement'
+                : 'Rejoindre la famille'}
+            </Text>
           )}
         </Pressable>
       </View>
@@ -128,6 +228,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   subtitle: { color: '#78847B', marginTop: 8, marginBottom: 20 },
+  notice: { color: '#B45D54', lineHeight: 20, marginBottom: 16 },
   button: {
     backgroundColor: '#315B45',
     padding: 16,

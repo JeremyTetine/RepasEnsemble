@@ -5,7 +5,7 @@ describe('buildWeeklySummary', () => {
   it('includes member status, guest totals, proposed dishes, and menu', () => {
     const summary = buildWeeklySummary({
       family: 'Famille',
-      weekStart: '2026-11-23',
+      weekStart: '2026-12-10',
       members: [
         { id: 'm1', name: 'Alice' },
         { id: 'm2', name: 'Bob' },
@@ -13,7 +13,15 @@ describe('buildWeeklySummary', () => {
       responses: [
         {
           member_id: 'm1',
-          day_index: 2,
+          day_index: 1,
+          meal_id: 'lunch',
+          status: 'present',
+          guests: 0,
+          meal_wish: 'Salade',
+        },
+        {
+          member_id: 'm1',
+          day_index: 1,
           meal_id: 'dinner',
           status: 'present',
           guests: 2,
@@ -21,7 +29,7 @@ describe('buildWeeklySummary', () => {
         },
         {
           member_id: 'm2',
-          day_index: 2,
+          day_index: 1,
           meal_id: 'dinner',
           status: 'absent',
           guests: 5,
@@ -29,7 +37,7 @@ describe('buildWeeklySummary', () => {
         },
         {
           member_id: 'm1',
-          day_index: 2,
+          day_index: 1,
           meal_id: 'breakfast',
           status: 'present',
           guests: 0,
@@ -37,8 +45,8 @@ describe('buildWeeklySummary', () => {
         },
       ],
       menus: [
-        { day_index: 2, meal_id: 'dinner', dish: 'Lasagnes maison' },
-        { day_index: 2, meal_id: 'breakfast', dish: 'Porridge aux fruits' },
+        { day_index: 1, meal_id: 'dinner', dish: 'Lasagnes maison' },
+        { day_index: 1, meal_id: 'breakfast', dish: 'Porridge aux fruits' },
       ],
       preferences: [
         {
@@ -53,7 +61,10 @@ describe('buildWeeklySummary', () => {
     });
 
     const dinner = summary.slots.find(
-      slot => slot.dayIndex === 2 && slot.mealId === 'dinner'
+      slot => slot.dayIndex === 1 && slot.mealId === 'dinner'
+    );
+    const lunch = summary.slots.find(
+      slot => slot.dayIndex === 1 && slot.mealId === 'lunch'
     );
 
     expect(dinner?.totalPeople).toBe(3);
@@ -63,27 +74,63 @@ describe('buildWeeklySummary', () => {
       'present',
       'absent',
     ]);
+    expect(lunch?.meal).toBe('Déjeuner');
+    expect(lunch?.totalPeople).toBe(1);
+    expect(lunch?.suggestions).toEqual(['Salade']);
     const breakfast = summary.slots.find(
-      slot => slot.dayIndex === 2 && slot.mealId === 'breakfast'
+      slot => slot.dayIndex === 1 && slot.mealId === 'breakfast'
     );
-    expect(breakfast?.meal).toBe('Petit-déjeuner');
-    expect(breakfast?.totalPeople).toBe(1);
-    expect(breakfast?.plannedDish).toBe('Porridge aux fruits');
-    expect(breakfast?.suggestions).toEqual(['Porridge']);
+    expect(breakfast).toBeUndefined();
+    expect(summary.slots).toHaveLength(14);
     expect(summary.preferences[0].allergies).toEqual(['Noix']);
   });
 
-  it('counts missing answers across all twenty-one weekly meals', () => {
+  it('includes the closing Thursday lunch but not its dinner', () => {
     const summary = buildWeeklySummary({
       family: 'Famille',
-      weekStart: '2026-11-23',
+      weekStart: '2026-12-10',
+      members: [{ id: 'm1', name: 'Alice' }],
+      responses: [
+        {
+          member_id: 'm1',
+          day_index: 7,
+          meal_id: 'lunch',
+          status: 'present',
+          guests: 0,
+        },
+        {
+          member_id: 'm1',
+          day_index: 7,
+          meal_id: 'dinner',
+          status: 'present',
+          guests: 0,
+        },
+      ],
+      menus: [],
+      preferences: [],
+    });
+
+    expect(summary.slots[summary.slots.length - 1]).toMatchObject({
+      dayIndex: 7,
+      day: 'Jeudi',
+      mealId: 'lunch',
+      meal: 'Déjeuner',
+      totalPeople: 1,
+    });
+    expect(summary.slots.some(slot => slot.dayIndex === 7 && slot.mealId === 'dinner')).toBe(false);
+  });
+
+  it('counts missing answers across the fourteen weekly survey slots', () => {
+    const summary = buildWeeklySummary({
+      family: 'Famille',
+      weekStart: '2026-12-10',
       members: [{ id: 'm1', name: 'Alice' }],
       responses: [],
       menus: [],
       preferences: [],
     });
 
-    expect(summary.slots).toHaveLength(21);
-    expect(summary.missingResponses).toBe(21);
+    expect(summary.slots).toHaveLength(14);
+    expect(summary.missingResponses).toBe(14);
   });
 });

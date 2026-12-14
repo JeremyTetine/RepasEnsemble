@@ -136,7 +136,7 @@ describe('establishPasswordRecoverySession', () => {
     await expect(
       establishPasswordRecoverySession(auth, 'url', callback)
     ).resolves.toBeUndefined();
-    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('url');
+    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('one-time-code');
     expect(auth.setSession).not.toHaveBeenCalled();
   });
 

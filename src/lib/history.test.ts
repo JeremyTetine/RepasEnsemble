@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildMealHistory, formatWeekRange } from './history';
+import {
+  buildMealHistory,
+  formatWeekRange,
+  getHistoryDayLabel,
+  getWeekEndKey,
+} from './history';
 
 describe('buildMealHistory', () => {
   it('groups past weeks newest first and excludes the current week', () => {
@@ -103,5 +108,35 @@ describe('formatWeekRange', () => {
     expect(formatWeekRange('2026-12-28', '2027-01-03')).toBe(
       'du 28 décembre 2026 au 3 janvier 2027'
     );
+  });
+});
+
+describe('week-day history labels', () => {
+  it('keeps Monday-based historical weeks and labels Thursday-cycle slots correctly', () => {
+    expect(getHistoryDayLabel('2026-11-23', 0)).toBe('Lundi');
+    expect(getHistoryDayLabel('2026-12-10', 0)).toBe('Jeudi');
+    expect(getHistoryDayLabel('2026-12-10', 7)).toBe('Jeudi');
+    expect(getWeekEndKey('2026-11-23')).toBe('2026-11-29');
+    expect(getWeekEndKey('2026-12-10')).toBe('2026-12-17');
+  });
+
+  it('preserves historical breakfast rows', () => {
+    const weeks = buildMealHistory(
+      [
+        {
+          week_start: '2026-11-23',
+          day_index: 0,
+          meal_id: 'breakfast',
+          status: 'present',
+          guests: 0,
+        },
+      ],
+      [],
+      '2026-12-10'
+    );
+
+    expect(weeks[0].meals).toEqual([
+      { dayIndex: 0, mealId: 'breakfast', dish: '', people: 1 },
+    ]);
   });
 });

@@ -79,6 +79,7 @@ function normalizeUnit(unit: string) {
     [
       'unite',
       'unites',
+      'unite(s)',
       'piece',
       'pieces',
       'pc',

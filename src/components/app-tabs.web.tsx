@@ -1,16 +1,16 @@
 
 import {
-  TabList,
-  TabListProps,
-  Tabs,
-  TabSlot,
-  TabTrigger,
-  TabTriggerSlotProps,
+    TabList,
+    TabListProps,
+    Tabs,
+    TabSlot,
+    TabTrigger,
+    TabTriggerSlotProps,
 } from 'expo-router/ui';
 import {
-  Pressable,
-  StyleSheet,
-  View,
+    Pressable,
+    StyleSheet,
+    View,
 } from 'react-native';
 
 import { ThemedText } from './themed-text';
@@ -25,16 +25,13 @@ export default function AppTabs() {
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="home" href="/" asChild>
-            <TabButton>Planning</TabButton>
+            <TabButton>Sondage</TabButton>
           </TabTrigger>
           <TabTrigger name="explore" href="/explore" asChild>
             <TabButton>Famille</TabButton>
           </TabTrigger>
           <TabTrigger name="calendar" href="/calendar" asChild>
             <TabButton>Calendrier</TabButton>
-          </TabTrigger>
-          <TabTrigger name="history" href="/history" asChild>
-            <TabButton>Historique</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -48,6 +45,7 @@ export function TabButton({
   ref: _ref,
   ...props
 }: TabTriggerSlotProps) {
+  const isSurvey = String(children) === 'Sondage';
   return (
     <Pressable
       {...props}
@@ -57,11 +55,12 @@ export function TabButton({
     >
       <ThemedView
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}
+        style={[styles.tabButtonView, isSurvey && styles.surveyButtonView]}
       >
         <ThemedText
           type="small"
           themeColor={isFocused ? 'text' : 'textSecondary'}
+          style={isSurvey ? styles.surveyText : undefined}
         >
           {children}
         </ThemedText>
@@ -113,5 +112,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
+  },
+  surveyButtonView: {
+    backgroundColor: '#315B45',
+  },
+  surveyText: {
+    fontWeight: '800',
   },
 });

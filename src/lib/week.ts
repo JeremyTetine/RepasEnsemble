@@ -74,14 +74,18 @@ export function isResponsesClosed(now = new Date()) {
   }
 
   const hour = Number(values.hour);
-  const isFriday = values.weekday === 'Fri';
-  const isWeekend =
-    values.weekday === 'Sat' || values.weekday === 'Sun';
+  const minute = Number(values.minute);
+  const isThursday = values.weekday === 'Thu';
+  const isFridayOrLater =
+    values.weekday === 'Fri' ||
+    values.weekday === 'Sat' ||
+    values.weekday === 'Sun';
 
-  if (isWeekend) return true;
+  if (isFridayOrLater) return true;
 
-  if (isFriday) {
-    return hour >= 21;
+  // Clôture jeudi 14:00 Europe/Paris (règle métier définitive).
+  if (isThursday) {
+    return hour > 14 || (hour === 14 && minute >= 0);
   }
 
   return false;

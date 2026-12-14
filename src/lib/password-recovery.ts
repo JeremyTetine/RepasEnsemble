@@ -87,7 +87,7 @@ export async function establishPasswordRecoverySession(
   onImplicitSession: (pending: boolean) => void = () => {}
 ): Promise<void> {
   if (callback.code) {
-    const { error } = await auth.exchangeCodeForSession(url);
+    const { error } = await auth.exchangeCodeForSession(callback.code);
     if (error) throw error;
   } else if (callback.accessToken && callback.refreshToken) {
     onImplicitSession(true);

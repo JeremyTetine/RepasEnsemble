@@ -1,4 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { isSummaryRetryWindow } from '../../../src/lib/summary-window.ts';
 import { buildWeeklySummary } from '../../../src/lib/weekly-summary.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -23,25 +24,6 @@ function parisWeek(now = new Date()) {
   const weekday = date.getUTCDay();
   date.setUTCDate(date.getUTCDate() + (weekday === 0 ? -6 : 1 - weekday));
   return date.toISOString().slice(0, 10);
-}
-
-function isSummaryRetryWindow(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Paris',
-    weekday: 'short',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const value: Record<string, string> = {};
-  for (const part of parts) {
-    if (part.type !== 'literal') value[part.type] = part.value;
-  }
-
-  const hour = Number(value.hour);
-  return (
-    (value.weekday === 'Sun' && hour >= 18) ||
-    (value.weekday === 'Mon' && hour < 2)
-  );
 }
 
 function escapeHtml(value: string) {
@@ -173,7 +155,7 @@ Deno.serve(async request => {
       JSON.stringify({
         ok: true,
         skipped: true,
-        reason: 'outside Sunday 18:00 Paris send and retry window',
+        reason: 'outside Sunday evening Paris send and retry window',
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
