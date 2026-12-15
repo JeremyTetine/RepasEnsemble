@@ -456,7 +456,7 @@ export default function RecipesScreen() {
   return (
     <>
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Pressable onPress={() => router.back()} style={styles.back}>
+      <Pressable onPress={() => router.push('/')} style={styles.back}>
         <Text style={styles.backText}>‹ Retour au planning</Text>
       </Pressable>
       <Text style={styles.title}>Recettes familiales</Text>
@@ -939,7 +939,7 @@ export default function RecipesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F7F8F4' },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingTop: 96, paddingBottom: 48 },
   center: {
     flex: 1,
     justifyContent: 'center',

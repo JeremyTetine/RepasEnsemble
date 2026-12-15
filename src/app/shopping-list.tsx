@@ -372,7 +372,7 @@ export default function ShoppingListScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Pressable onPress={() => router.back()} style={styles.back}>
+      <Pressable onPress={() => router.push('/')} style={styles.back}>
         <Text style={styles.backText}>‹ Retour au planning</Text>
       </Pressable>
       <Text style={styles.title}>Liste de courses</Text>
@@ -633,7 +633,7 @@ export default function ShoppingListScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F7F8F4' },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingTop: 96, paddingBottom: 48 },
   back: { alignSelf: 'flex-start', marginBottom: 14 },
   backText: { color: '#315B45', fontWeight: '700' },
   title: { color: '#263D32', fontSize: 28, fontWeight: '800' },

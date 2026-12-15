@@ -120,6 +120,17 @@ function formatDayDate(startKey: string, dayIndex: number): string {
   }).format(date);
 }
 
+function formatThursdayDate(startKey: string): string {
+  const [year, month, day] = startKey.split('-').map(Number);
+  if (!year || !month || !day) return startKey;
+  const date = new Date(Date.UTC(year, month - 1, day + 3));
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 export default function PlanningScreen() {
   const { currentMember } = useCurrentMember();
   const { width: windowWidth } = useWindowDimensions();
@@ -147,6 +158,20 @@ export default function PlanningScreen() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [guestsText, setGuestsText] = useState<Record<string, string>>({});
+  const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
+  // Jour courant dans la semaine affichée (0 = lundi), -1 si hors semaine.
+  const todayIndex = (() => {
+    const currentWeek = getParisWeek(now);
+    if (currentWeek.startKey !== WEEK_KEY) return -1;
+    const [year, month, day] = currentWeek.startKey.split('-').map(Number);
+    const monday = Date.UTC(year, month - 1, day);
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now);
+    const get = (t: string) => Number(parts.find(part => part.type === t)?.value);
+    const today = Date.UTC(get('year'), get('month') - 1, get('day'));
+    return Math.round((today - monday) / 86_400_000);
+  })();
 
   const dirtyResponseKeys = useRef<Set<string>>(new Set());
   const dirtyMenuKeys = useRef<Set<string>>(new Set());
@@ -682,7 +707,7 @@ export default function PlanningScreen() {
 
       <View style={styles.notice}>
         <Text style={styles.noticeText}>
-          Le sondage couvre du jeudi 14 h au jeudi suivant 14 h (heure de Paris). Les réponses et les menus se clôturent le jeudi {formatDateKey(week.endKey)} à 14 h.
+          La semaine va du lundi au dimanche. Les réponses et les menus se clôturent le jeudi {formatThursdayDate(week.startKey)} à 14 h (heure de Paris).
         </Text>
       </View>
       {surveyClosed ? (
@@ -790,10 +815,7 @@ export default function PlanningScreen() {
       )}
 
       <View
-        style={[
-          styles.weekGrid,
-          { flexDirection: isTablet ? 'row' : 'column', gap: isTablet ? 16 : 14 },
-        ]}
+        style={styles.weekGrid}
       >
         {days.map((day, dayIndex) => {
           const dayMeals = meals.filter(meal =>
@@ -801,9 +823,18 @@ export default function PlanningScreen() {
           );
 
           return (
-            <View key={`${day}-${dayIndex}`} style={styles.dayColumn}>
+            <View
+              key={`${day}-${dayIndex}`}
+              style={[
+                styles.dayColumn,
+                dayIndex === todayIndex && styles.dayColumnToday,
+                todayIndex >= 0 && dayIndex < todayIndex && styles.dayColumnPast,
+              ]}
+            >
               <View style={styles.dayHeader}>
-                <Text style={styles.dayName}>{day}</Text>
+                <Text style={styles.dayName}>
+                  {day}{dayIndex === todayIndex ? ' · Aujourd’hui' : ''}
+                </Text>
                 <Text style={styles.dayDate}>
                   {formatDayDate(week.startKey, dayIndex)}
                 </Text>
@@ -833,23 +864,35 @@ export default function PlanningScreen() {
                       },
                     ]}
                   >
-                    <View style={styles.mealCardHeader}>
+                    <Pressable
+                      style={styles.mealCardHeader}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: Boolean(expandedMeals[key]) }}
+                      accessibilityLabel={`${meal.label} du ${day}, ${expandedMeals[key] ? 'refermer' : 'déplier'}`}
+                      onPress={() =>
+                        setExpandedMeals(previous => ({
+                          ...previous,
+                          [key]: !previous[key],
+                        }))
+                      }
+                    >
                       <Text style={[styles.mealEmoji, { color: meal.accentColor }]}>
                         {meal.emoji}
                       </Text>
-                      <Text style={[styles.mealTitle, { color: meal.accentColor }]}>
-                        {meal.label}
-                      </Text>
+                      <View style={styles.mealHeaderText}>
+                        <Text style={[styles.mealTitle, { color: meal.accentColor }]}>
+                          {meal.label}
+                        </Text>
+                        <Text style={styles.mealSummary}>
+                          {summary.people} {summary.people > 1 ? 'personnes confirmées' : 'personne confirmée'}
+                          {menus[key] ? ` · ${menus[key]}` : ' · plat à définir'}
+                          {hasSavedResponse ? '' : ' · ta réponse est attendue'}
+                        </Text>
+                      </View>
+                      <Text style={styles.chevron}>{expandedMeals[key] ? '▾' : '▸'}</Text>
+                    </Pressable>
 
-                      {(summary.uncertain > 0 || summary.absent > 0) && (
-                        <View style={styles.incompleteBadge}>
-                          <Text style={styles.incompleteBadgeText}>
-                            {summary.uncertain > 0 ? '⚠' : '✓'}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-
+                    {expandedMeals[key] ? (
                     <View style={styles.mealBody}>
                       <View style={styles.myResponseSection}>
                         <Text style={styles.sectionLabel}>Ta présence</Text>
@@ -863,10 +906,13 @@ export default function PlanningScreen() {
                               key={status}
                               style={[
                                 styles.statusChip,
-                                response.status === status && styles.statusChipSelected,
-                                response.status === status &&
+                                (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) &&
+                                  response.status === status && styles.statusChipSelected,
+                                (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) &&
+                                  response.status === status &&
                                   status === 'absent' && styles.statusChipAbsent,
-                                response.status === status &&
+                                (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) &&
+                                  response.status === status &&
                                   status === 'uncertain' && styles.statusChipUncertain,
                               ]}
                               disabled={surveyClosed || savingKey === responseKey}
@@ -874,7 +920,7 @@ export default function PlanningScreen() {
                                 updateResponseDraft(dayIndex, meal.id, { status })
                               }
                             >
-                              <Text style={[styles.statusChipText, response.status === status && styles.statusChipTextSelected]}>
+                              <Text style={[styles.statusChipText, (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) && response.status === status && styles.statusChipTextSelected]}>
                                 {label}
                               </Text>
                             </Pressable>
@@ -1067,6 +1113,7 @@ export default function PlanningScreen() {
                         )}
                       </View>
                     </View>
+                    ) : null}
                   </View>
                 );
               })}
@@ -1081,11 +1128,15 @@ export default function PlanningScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#F7F5EF',
   },
   content: {
     padding: 16,
+    paddingTop: 96,
     paddingBottom: 90,
+    maxWidth: 860,
+    width: '100%',
+    alignSelf: 'center',
   },
   center: {
     flex: 1,
@@ -1309,7 +1360,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#E1E8E0',
   },
   memberResponse: {
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#F7F5EF',
     borderRadius: 8,
     padding: 9,
     marginTop: 6,
@@ -1326,10 +1377,33 @@ const styles = StyleSheet.create({
   },
   weekGrid: {
     flexDirection: 'column',
-    gap: 14,
+    gap: 16,
+  },
+  dayColumnToday: {
+    borderColor: '#315B45',
+    borderWidth: 2,
+  },
+  dayColumnPast: {
+    opacity: 0.65,
+  },
+  mealHeaderText: {
+    flex: 1,
+    marginLeft: 8,
+  },
+  mealSummary: {
+    color: '#526B59',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  chevron: {
+    color: '#315B45',
+    fontSize: 18,
+    fontWeight: '800',
+    paddingHorizontal: 6,
   },
   dayColumn: {
-    flex: 1,
+    
     backgroundColor: '#FFFFFF',
     borderRadius: 17,
     borderWidth: 1,
@@ -1359,7 +1433,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   mealCard: {
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#F7F5EF',
     borderRadius: 14,
     padding: 14,
     margin: 12,
