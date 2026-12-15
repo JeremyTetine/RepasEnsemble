@@ -1,25 +1,28 @@
 import { SURVEY_MEALS, type SurveyMealId } from './meals';
 
+// Semaine du lundi au dimanche, alignée sur week.ts :
+// day_index 0 = lundi, 6 = dimanche, comme les dates affichées
+// et les réponses déjà enregistrées en base.
+// La clôture du jeudi 14 h ne concerne que le verrouillage
+// des réponses et des menus, pas l'ordre des jours.
 export const SURVEY_DAYS = [
-  'Jeudi',
-  'Vendredi',
-  'Samedi',
-  'Dimanche',
   'Lundi',
   'Mardi',
   'Mercredi',
   'Jeudi',
+  'Vendredi',
+  'Samedi',
+  'Dimanche',
 ] as const;
 
 const MEALS_BY_DAY: readonly (readonly SurveyMealId[])[] = [
-  ['dinner'],
   ['lunch', 'dinner'],
   ['lunch', 'dinner'],
   ['lunch', 'dinner'],
   ['lunch', 'dinner'],
   ['lunch', 'dinner'],
   ['lunch', 'dinner'],
-  ['lunch'],
+  ['lunch', 'dinner'],
 ];
 
 export type SurveySlot = {

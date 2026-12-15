@@ -59,7 +59,7 @@ export function getParisWeek(now = new Date()): ParisWeek {
   };
 }
 
-export function isResponsesClosed(now = new Date()) {
+function getParisWeekdayAndTime(now: Date) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: PARIS_TIME_ZONE,
     weekday: 'short',
@@ -73,20 +73,45 @@ export function isResponsesClosed(now = new Date()) {
     if (part.type !== 'literal') values[part.type] = part.value;
   }
 
-  const hour = Number(values.hour);
-  const minute = Number(values.minute);
-  const isThursday = values.weekday === 'Thu';
+  return {
+    weekday: values.weekday,
+    hour: Number(values.hour),
+    minute: Number(values.minute),
+  };
+}
+
+export function isResponsesClosed(now = new Date()) {
+  const { weekday, hour } = getParisWeekdayAndTime(now);
+
+  const isThursday = weekday === 'Thu';
   const isFridayOrLater =
-    values.weekday === 'Fri' ||
-    values.weekday === 'Sat' ||
-    values.weekday === 'Sun';
+    weekday === 'Fri' || weekday === 'Sat' || weekday === 'Sun';
 
   if (isFridayOrLater) return true;
 
   // Clôture jeudi 14:00 Europe/Paris (règle métier définitive).
   if (isThursday) {
-    return hour > 14 || (hour === 14 && minute >= 0);
+    return hour >= 14;
   }
 
   return false;
+}
+
+// Vrai le jeudi à partir de 14 h (heure de Paris) : le sondage de la
+// semaine en cours vient de se clôturer aujourd'hui.
+export function didSurveyCloseToday(now = new Date()) {
+  const { weekday, hour } = getParisWeekdayAndTime(now);
+  return weekday === 'Thu' && hour >= 14;
+}
+
+// Une période de sondage est fermée si la semaine affichée est passée,
+// ou si c'est la semaine en cours et que la clôture du jeudi 14 h
+// (heure de Paris) est dépassée. Une semaine future reste ouverte.
+export function isSurveyPeriodClosed(weekStartKey: string, now = new Date()) {
+  const currentWeekKey = getParisWeek(now).startKey;
+
+  if (weekStartKey < currentWeekKey) return true;
+  if (weekStartKey > currentWeekKey) return false;
+
+  return isResponsesClosed(now);
 }

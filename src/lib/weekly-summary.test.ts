@@ -5,7 +5,7 @@ describe('buildWeeklySummary', () => {
   it('includes member status, guest totals, proposed dishes, and menu', () => {
     const summary = buildWeeklySummary({
       family: 'Famille',
-      weekStart: '2026-12-10',
+      weekStart: '2026-12-14',
       members: [
         { id: 'm1', name: 'Alice' },
         { id: 'm2', name: 'Bob' },
@@ -85,23 +85,23 @@ describe('buildWeeklySummary', () => {
     expect(summary.preferences[0].allergies).toEqual(['Noix']);
   });
 
-  it('includes the closing Thursday lunch but not its dinner', () => {
+  it('ends on Sunday dinner and ignores any eighth day', () => {
     const summary = buildWeeklySummary({
       family: 'Famille',
-      weekStart: '2026-12-10',
+      weekStart: '2026-12-14',
       members: [{ id: 'm1', name: 'Alice' }],
       responses: [
         {
           member_id: 'm1',
-          day_index: 7,
-          meal_id: 'lunch',
+          day_index: 6,
+          meal_id: 'dinner',
           status: 'present',
           guests: 0,
         },
         {
           member_id: 'm1',
           day_index: 7,
-          meal_id: 'dinner',
+          meal_id: 'lunch',
           status: 'present',
           guests: 0,
         },
@@ -111,19 +111,19 @@ describe('buildWeeklySummary', () => {
     });
 
     expect(summary.slots[summary.slots.length - 1]).toMatchObject({
-      dayIndex: 7,
-      day: 'Jeudi',
-      mealId: 'lunch',
-      meal: 'Déjeuner',
+      dayIndex: 6,
+      day: 'Dimanche',
+      mealId: 'dinner',
+      meal: 'Dîner',
       totalPeople: 1,
     });
-    expect(summary.slots.some(slot => slot.dayIndex === 7 && slot.mealId === 'dinner')).toBe(false);
+    expect(summary.slots.some(slot => slot.dayIndex === 7)).toBe(false);
   });
 
   it('counts missing answers across the fourteen weekly survey slots', () => {
     const summary = buildWeeklySummary({
       family: 'Famille',
-      weekStart: '2026-12-10',
+      weekStart: '2026-12-14',
       members: [{ id: 'm1', name: 'Alice' }],
       responses: [],
       menus: [],

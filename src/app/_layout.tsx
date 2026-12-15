@@ -1,54 +1,97 @@
-
-import { useEffect, useRef, useState } from 'react';
+import * as Linking from 'expo-linking';
 import {
   DarkTheme,
   DefaultTheme,
-  ThemeProvider,
   router,
+  ThemeProvider,
 } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Platform,
-  useColorScheme,
-  View,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
-  ScrollView,
+  useColorScheme,
+  View,
 } from 'react-native';
-import * as SplashScreen from 'expo-splash-screen';
-import * as Linking from 'expo-linking';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import {
-  UserContext,
-  FamilyMember,
-} from '@/contexts/UserContext';
-import {
   PasswordRecoveryContext,
   PasswordRecoveryState,
 } from '@/contexts/PasswordRecoveryContext';
-import { supabase } from '@/lib/supabase';
-import { registerPushToken } from '@/lib/notifications';
-import { authStorage } from '@/lib/auth-storage';
+import {
+  FamilyMember,
+  UserContext,
+} from '@/contexts/UserContext';
 import {
   consumeSignupSignInEvent,
   getConfirmedUser,
   signOutCurrentSession,
   signUpForManualLogin,
 } from '@/lib/auth-session';
-import ResetPasswordScreen from './reset-password';
+import { authStorage } from '@/lib/auth-storage';
+import { registerPushToken } from '@/lib/notifications';
 import {
   establishPasswordRecoverySession,
   getPasswordRecoveryErrorMessage,
   getPasswordRecoveryRedirectUrl,
   parsePasswordRecoveryCallback,
 } from '@/lib/password-recovery';
+import { supabase } from '@/lib/supabase';
+import ResetPasswordScreen from './reset-password';
 
 SplashScreen.preventAutoHideAsync();
+
+type Notice = {
+  type: 'success' | 'error' | 'info';
+  message: string;
+} | null;
+
+// Sur le web, Alert.alert n'affiche rien : on montre les erreurs dans
+// l'interface à la place, et ce filet de sécurité évite la page blanche
+// si un écran connecté plante au chargement.
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={styles.loading}>
+          <Text style={styles.title}>Oups, quelque chose a planté</Text>
+          <Text style={styles.message}>
+            Recharge la page pour réessayer. Si ça recommence, envoie ce
+            message à Jérémy :
+          </Text>
+          <Text style={styles.errorDetail}>{this.state.error.message}</Text>
+          {Platform.OS === 'web' && (
+            <Pressable
+              style={styles.loginButton}
+              onPress={() => {
+                if (typeof window !== 'undefined') window.location.reload();
+              }}
+            >
+              <Text style={styles.loginButtonText}>Recharger la page</Text>
+            </Pressable>
+          )}
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -68,16 +111,19 @@ export default function TabLayout() {
   const [connecting, setConnecting] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] =
     useState<string | null>(null);
-  const [signupNotice, setSignupNotice] = useState<{
-    type: 'success' | 'error' | 'info';
-    message: string;
-  } | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
   const signupSessionPending = useRef(false);
   const signupConfirmationPending = useRef(false);
   const recoverySessionPending = useRef(false);
   const recoveryFlowActive = useRef(false);
   const [passwordRecoveryState, setPasswordRecoveryState] =
     useState<PasswordRecoveryState>({ status: 'checking' });
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.title = 'Repas Ensemble';
+    }
+  }, []);
 
   function getAuthErrorMessage(error: any, action: 'login' | 'signup' | 'reset') {
     const code = String(error?.code || '').toLowerCase();
@@ -87,7 +133,8 @@ export default function TabLayout() {
       code === 'email_not_confirmed' ||
       message.includes('email_not_confirmed') ||
       message.includes('email not confirmed') ||
-      message.includes('confirm your email')
+      message.includes('confirm your email') ||
+      message === 'email_not_confirmed'
     ) {
       return 'Ton adresse e-mail n’a pas encore été confirmée. Ouvre le lien reçu par e-mail.';
     }
@@ -139,15 +186,15 @@ export default function TabLayout() {
       message.includes('email rate limit') ||
       message.includes('error sending')
     ) {
-      return 'Erreur d’envoi e-mail. Vérifie la configuration SMTP de Supabase ou réessaie plus tard.';
+      return 'L’e-mail n’a pas pu être envoyé. Réessaie dans quelques minutes.';
     }
     if (action === 'signup') {
-      return error?.message || 'Impossible de créer le compte.';
+      return 'Impossible de créer le compte. Réessaie dans quelques minutes.';
     }
     if (action === 'reset') {
-      return error?.message || 'Impossible d’envoyer le lien de réinitialisation.';
+      return 'Impossible d’envoyer le lien de réinitialisation. Réessaie dans quelques minutes.';
     }
-    return error?.message || 'Impossible de se connecter.';
+    return 'Impossible de te connecter. Vérifie ta connexion internet et réessaie.';
   }
 
   async function loadMember(userId: string) {
@@ -176,7 +223,7 @@ export default function TabLayout() {
     try {
       await registerPushToken(data.family_id, data.id);
     } catch {
-      // Push tokens require the migration push_tokens and an Expo/EAS project.
+      // Les notifications push sont optionnelles sur le web.
     }
   }
 
@@ -215,12 +262,13 @@ export default function TabLayout() {
           }
           await loadMember(user.id);
         }
-      } catch (error: any) {
+      } catch {
         if (mounted) {
-          Alert.alert(
-            'Connexion',
-            error.message || 'Impossible de charger votre compte.'
-          );
+          setNotice({
+            type: 'error',
+            message:
+              'Impossible de charger ton compte. Recharge la page et réessaie.',
+          });
         }
       }
     }
@@ -305,10 +353,11 @@ export default function TabLayout() {
         }
       } catch (error) {
         if (!isRecoveryFlow) {
-          Alert.alert(
-            'Lien d’authentification invalide',
-            getAuthErrorMessage(error, 'reset')
-          );
+          setNotice({
+            type: 'error',
+            message:
+              'Ce lien n’est plus valable. Demande un nouveau lien et réessaie.',
+          });
           return;
         }
 
@@ -374,10 +423,10 @@ export default function TabLayout() {
               await loadMember(user.id);
             } catch (error: any) {
               if (!mounted) return;
-              Alert.alert(
-                'Vérification du compte impossible',
-                getAuthErrorMessage(error, 'login')
-              );
+              setNotice({
+                type: 'error',
+                message: getAuthErrorMessage(error, 'login'),
+              });
             } finally {
               if (mounted) setLoading(false);
             }
@@ -425,7 +474,7 @@ export default function TabLayout() {
   async function resetPassword() {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
-      setSignupNotice({
+      setNotice({
         type: 'error',
         message:
           'Saisis ton adresse e-mail avant de demander la réinitialisation.',
@@ -435,7 +484,7 @@ export default function TabLayout() {
 
     try {
       setConnecting(true);
-      setSignupNotice(null);
+      setNotice(null);
       const redirectTo = getPasswordRecoveryRedirectUrl(
         Platform.OS,
         Platform.OS === 'web' && typeof window !== 'undefined'
@@ -448,13 +497,13 @@ export default function TabLayout() {
         { redirectTo }
       );
       if (error) throw error;
-      setSignupNotice({
+      setNotice({
         type: 'success',
         message:
           'Si ce compte existe, un lien de réinitialisation a été envoyé.',
       });
     } catch (error: any) {
-      setSignupNotice({
+      setNotice({
         type: 'error',
         message: getAuthErrorMessage(error, 'reset'),
       });
@@ -467,15 +516,16 @@ export default function TabLayout() {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!cleanEmail || !password) {
-      Alert.alert(
-        'Informations manquantes',
-        'Entre ton adresse e-mail et ton mot de passe.'
-      );
+      setNotice({
+        type: 'error',
+        message: 'Entre ton adresse e-mail et ton mot de passe.',
+      });
       return;
     }
 
     try {
       setConnecting(true);
+      setNotice(null);
 
       const { data, error } =
         await supabase.auth.signInWithPassword({
@@ -491,9 +541,7 @@ export default function TabLayout() {
 
       const user = await getConfirmedUser(supabase.auth, data.user.id);
       if (!user) {
-        throw new Error(
-          'EMAIL_NOT_CONFIRMED'
-        );
+        throw new Error('EMAIL_NOT_CONFIRMED');
       }
 
       setAuthUserId(user.id);
@@ -510,10 +558,10 @@ export default function TabLayout() {
       await loadMember(user.id);
       setPassword('');
     } catch (error: any) {
-      Alert.alert(
-        'Connexion impossible',
-        getAuthErrorMessage(error, 'login')
-      );
+      setNotice({
+        type: 'error',
+        message: getAuthErrorMessage(error, 'login'),
+      });
       setPassword('');
     } finally {
       setConnecting(false);
@@ -525,7 +573,7 @@ export default function TabLayout() {
     const cleanName = name.trim();
 
     if (!cleanName || !cleanEmail || !password) {
-      setSignupNotice({
+      setNotice({
         type: 'error',
         message: 'Entre ton prénom, ton adresse e-mail et ton mot de passe.',
       });
@@ -533,7 +581,7 @@ export default function TabLayout() {
     }
 
     if (password.length < 6) {
-      setSignupNotice({
+      setNotice({
         type: 'error',
         message: 'Utilise au moins 6 caractères pour ton mot de passe.',
       });
@@ -542,7 +590,7 @@ export default function TabLayout() {
 
     try {
       signupSessionPending.current = true;
-      setSignupNotice(null);
+      setNotice(null);
       setConnecting(true);
       const outcome = await signUpForManualLogin(supabase.auth, {
         email: cleanEmail,
@@ -556,7 +604,7 @@ export default function TabLayout() {
       setPassword('');
       if (outcome === 'confirmation-required') {
         setPendingConfirmationEmail(cleanEmail);
-        setSignupNotice({
+        setNotice({
           type: 'info',
           message: `Un e-mail de confirmation a été envoyé à ${cleanEmail}. Ouvre le lien avant de te connecter.`,
         });
@@ -565,12 +613,12 @@ export default function TabLayout() {
 
       setPendingConfirmationEmail(null);
       setAuthMode('login');
-      setSignupNotice({
+      setNotice({
         type: 'success',
-        message: 'Votre compte a bien été créé ! Vous pouvez maintenant vous connecter.',
+        message: 'Ton compte a bien été créé ! Tu peux maintenant te connecter.',
       });
     } catch (error: any) {
-      setSignupNotice({
+      setNotice({
         type: 'error',
         message: getAuthErrorMessage(error, 'signup'),
       });
@@ -586,6 +634,7 @@ export default function TabLayout() {
 
     try {
       setConnecting(true);
+      setNotice(null);
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email: pendingConfirmationEmail,
@@ -594,15 +643,15 @@ export default function TabLayout() {
         },
       });
       if (error) throw error;
-      Alert.alert(
-        'Nouvel e-mail envoyé',
-        `Le lien de confirmation a été renvoyé à ${pendingConfirmationEmail}.`
-      );
+      setNotice({
+        type: 'success',
+        message: `Le lien de confirmation a été renvoyé à ${pendingConfirmationEmail}.`,
+      });
     } catch (error: any) {
-      Alert.alert(
-        'Renvoi impossible',
-        getAuthErrorMessage(error, 'signup')
-      );
+      setNotice({
+        type: 'error',
+        message: getAuthErrorMessage(error, 'signup'),
+      });
     } finally {
       setConnecting(false);
     }
@@ -611,16 +660,23 @@ export default function TabLayout() {
   async function createFamily() {
     const cleanName = familyName.trim();
     if (!authUserId) {
-      Alert.alert('Compte manquant', 'Connecte-toi avant de créer une famille.');
+      setNotice({
+        type: 'error',
+        message: 'Connecte-toi avant de créer une famille.',
+      });
       return;
     }
     if (!cleanName) {
-      Alert.alert('Nom manquant', 'Entre le nom de ta famille.');
+      setNotice({
+        type: 'error',
+        message: 'Entre le nom de ta famille.',
+      });
       return;
     }
 
     try {
       setCreatingFamily(true);
+      setNotice(null);
       const { data, error } = await supabase.rpc(
         'create_family',
         { p_name: cleanName }
@@ -657,7 +713,7 @@ export default function TabLayout() {
       try {
         await registerPushToken(familyMember.family_id, familyMember.id);
       } catch {
-        // Push registration is optional until the migration and EAS credentials exist.
+        // Les notifications push sont optionnelles sur le web.
       }
       setFamilyName('');
     } catch (error: unknown) {
@@ -670,14 +726,27 @@ export default function TabLayout() {
               typeof error.message === 'string'
             ? error.message
           : 'Erreur inconnue.';
-      Alert.alert(
-        'Création impossible',
-        `La création n’a pas pu être confirmée. Recharge l’application et vérifie si la famille existe avant de réessayer.\n\nDétail : ${detail}`
-      );
+      setNotice({
+        type: 'error',
+        message: `La création n’a pas pu être confirmée. Recharge la page et vérifie si ta famille existe avant de réessayer. Détail : ${detail}`,
+      });
     } finally {
       setCreatingFamily(false);
     }
   }
+
+  const noticeElement = notice ? (
+    <Text
+      accessibilityRole="alert"
+      style={[
+        styles.notice,
+        notice.type === 'error' && styles.noticeError,
+        notice.type === 'info' && styles.noticeInfo,
+      ]}
+    >
+      {notice.message}
+    </Text>
+  ) : null;
 
   return (
     <ThemeProvider
@@ -705,7 +774,9 @@ export default function TabLayout() {
             </Text>
           </View>
         ) : currentMember ? (
-          <AppTabs />
+          <AppErrorBoundary>
+            <AppTabs />
+          </AppErrorBoundary>
         ) : authUserId ? (
           <ScrollView
             contentContainerStyle={styles.loginContainer}
@@ -718,11 +789,13 @@ export default function TabLayout() {
             </Text>
             <View style={styles.card}>
               <Text style={styles.heading}>Nom de la famille</Text>
+              {noticeElement}
               <TextInput
                 style={styles.input}
                 value={familyName}
                 onChangeText={setFamilyName}
                 placeholder="Exemple : Famille Martin"
+                placeholderTextColor="#9AA79D"
                 autoCapitalize="words"
               />
               <Pressable
@@ -755,7 +828,7 @@ export default function TabLayout() {
             </Text>
 
             <Text style={styles.subtitle}>
-              Bienvenue dans votre espace familial !
+              Bienvenue dans ton espace familial !
             </Text>
 
             <View style={styles.card}>
@@ -765,18 +838,7 @@ export default function TabLayout() {
                   : 'Créer un compte'}
               </Text>
 
-              {signupNotice && (
-                <Text
-                  accessibilityRole="alert"
-                  style={[
-                    styles.signupNotice,
-                    signupNotice.type === 'error' && styles.signupError,
-                    signupNotice.type === 'info' && styles.signupInfo,
-                  ]}
-                >
-                  {signupNotice.message}
-                </Text>
-              )}
+              {noticeElement}
 
               {authMode === 'signup' && (
                 <>
@@ -786,6 +848,7 @@ export default function TabLayout() {
                     value={name}
                     onChangeText={setName}
                     placeholder="Ton prénom"
+                    placeholderTextColor="#9AA79D"
                     autoCapitalize="words"
                   />
                 </>
@@ -800,6 +863,7 @@ export default function TabLayout() {
                 value={email}
                 onChangeText={setEmail}
                 placeholder="exemple@email.com"
+                placeholderTextColor="#9AA79D"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -815,6 +879,7 @@ export default function TabLayout() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="Ton mot de passe"
+                placeholderTextColor="#9AA79D"
                 secureTextEntry
                 autoCapitalize="none"
                 autoComplete="password"
@@ -843,7 +908,7 @@ export default function TabLayout() {
                 style={styles.switchAuthButton}
                 onPress={() =>
                   {
-                    setSignupNotice(null);
+                    setNotice(null);
                     setAuthMode(authMode === 'login' ? 'signup' : 'login');
                   }
                 }
@@ -882,7 +947,7 @@ export default function TabLayout() {
             </View>
 
             <Text style={styles.footer}>
-              Votre famille, vos repas, vos moments partagés ❤️
+              Ta famille, tes repas, tes moments partagés ❤️
             </Text>
           </ScrollView>
         )}
@@ -898,12 +963,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#F7F8F4',
+    padding: 22,
   },
   loginContainer: {
     flexGrow: 1,
     backgroundColor: '#F7F8F4',
     padding: 22,
     justifyContent: 'center',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 520,
   },
   logo: {
     fontSize: 48,
@@ -937,16 +1006,16 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginBottom: 20,
   },
-  signupNotice: {
+  notice: {
     color: '#315B45',
     fontSize: 14,
     lineHeight: 20,
     marginBottom: 16,
   },
-  signupError: {
+  noticeError: {
     color: '#B45D54',
   },
-  signupInfo: {
+  noticeInfo: {
     color: '#78847B',
   },
   label: {
@@ -971,6 +1040,7 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     alignItems: 'center',
     marginTop: 5,
+    paddingHorizontal: 24,
   },
   disabledButton: {
     opacity: 0.6,
@@ -994,6 +1064,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 12,
     lineHeight: 21,
+  },
+  errorDetail: {
+    color: '#B45D54',
+    textAlign: 'center',
+    marginTop: 12,
+    marginBottom: 16,
+    lineHeight: 20,
+    fontSize: 13,
   },
   footer: {
     color: '#87928A',
