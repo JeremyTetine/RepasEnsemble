@@ -31,10 +31,28 @@ const MEAL_COLUMNS = [
 function plural(count: number, singular: string, pluralForm: string) {
   return count > 1 ? pluralForm : singular;
 }
+type UpcomingMeal = {
+  dish: string;
+  people: number;
+  names: string[];
+};
+
+type UpcomingWeek = {
+  weekStart: string;
+  label: string;
+  meals: Record<string, UpcomingMeal>;
+};
+
+function addDaysKey(weekStart: string, days: number) {
+  const date = new Date(`${weekStart}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
 export default function HistoryScreen() {
   const { currentMember } = useCurrentMember();
   const familyId = currentMember?.familyId;
   const [weeks, setWeeks] = useState<HistoryWeek[]>([]);
+  const [upcoming, setUpcoming] = useState<UpcomingWeek[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,24 +62,48 @@ export default function HistoryScreen() {
     if (!familyId) return;
     setLoading(true);
     try {
-      const [responsesResult, menusResult] = await Promise.all([
-        supabase
-          .from('meal_responses')
-          .select('week_start, day_index, meal_id, status, guests')
-          .eq('family_id', familyId)
-          .lt('week_start', currentWeekStart)
-          .order('week_start', { ascending: false })
-          .limit(1000),
-        supabase
-          .from('weekly_menus')
-          .select('week_start, day_index, meal_id, dish')
-          .eq('family_id', familyId)
-          .lt('week_start', currentWeekStart)
-          .order('week_start', { ascending: false })
-          .limit(1000),
-      ]);
+      const nextWeekStart = addDaysKey(currentWeekStart, 7);
+      const afterNextWeekStart = addDaysKey(currentWeekStart, 14);
+      const [responsesResult, menusResult, upcomingResponses, upcomingMenus, membersResult] =
+        await Promise.all([
+          supabase
+            .from('meal_responses')
+            .select('week_start, day_index, meal_id, status, guests')
+            .eq('family_id', familyId)
+            .lt('week_start', currentWeekStart)
+            .order('week_start', { ascending: false })
+            .limit(1000),
+          supabase
+            .from('weekly_menus')
+            .select('week_start, day_index, meal_id, dish')
+            .eq('family_id', familyId)
+            .lt('week_start', currentWeekStart)
+            .order('week_start', { ascending: false })
+            .limit(1000),
+          supabase
+            .from('meal_responses')
+            .select('member_id, week_start, day_index, meal_id, status, guests')
+            .eq('family_id', familyId)
+            .gte('week_start', currentWeekStart)
+            .lt('week_start', afterNextWeekStart),
+          supabase
+            .from('weekly_menus')
+            .select('week_start, day_index, meal_id, dish')
+            .eq('family_id', familyId)
+            .gte('week_start', currentWeekStart)
+            .lt('week_start', afterNextWeekStart),
+          supabase
+            .from('family_members')
+            .select('id, name')
+            .eq('family_id', familyId),
+        ]);
 
-      const queryError = responsesResult.error || menusResult.error;
+      const queryError =
+        responsesResult.error ||
+        menusResult.error ||
+        upcomingResponses.error ||
+        upcomingMenus.error ||
+        membersResult.error;
       if (queryError) throw queryError;
 
       setError(null);
@@ -72,10 +114,35 @@ export default function HistoryScreen() {
           currentWeekStart
         )
       );
-    } catch (loadError: any) {
-      setError(
-        loadError?.message || "Impossible de charger l'historique des repas."
+
+      const memberNames = new Map(
+        (membersResult.data || []).map(member => [member.id, member.name])
       );
+      const buildUpcoming = (weekStart: string, label: string): UpcomingWeek => {
+        const meals: Record<string, UpcomingMeal> = {};
+        for (const menu of upcomingMenus.data || []) {
+          if (menu.week_start !== weekStart || !menu.dish?.trim()) continue;
+          const key = `${menu.day_index}-${menu.meal_id}`;
+          meals[key] = meals[key] || { dish: '', people: 0, names: [] };
+          meals[key].dish = menu.dish.trim();
+        }
+        for (const response of upcomingResponses.data || []) {
+          if (response.week_start !== weekStart || response.status !== 'present') continue;
+          const key = `${response.day_index}-${response.meal_id}`;
+          meals[key] = meals[key] || { dish: '', people: 0, names: [] };
+          const guests = Math.max(0, Math.trunc(response.guests || 0));
+          meals[key].people += 1 + guests;
+          const name = memberNames.get(response.member_id) || 'Membre';
+          meals[key].names.push(guests > 0 ? `${name} +${guests}` : name);
+        }
+        return { weekStart, label, meals };
+      };
+      setUpcoming([
+        buildUpcoming(currentWeekStart, 'Cette semaine'),
+        buildUpcoming(nextWeekStart, 'Semaine prochaine'),
+      ]);
+    } catch {
+      setError("Impossible de charger l'historique des repas. Réessaie dans un instant.");
     } finally {
       setLoading(false);
     }
@@ -106,6 +173,62 @@ export default function HistoryScreen() {
           précédentes.
         </Text>
 
+        {upcoming.map(week => (
+          <View key={week.weekStart} style={styles.weekCard}>
+            <Text style={styles.weekTitle}>
+              {week.label} ·{' '}
+              {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
+            </Text>
+            <Text style={styles.weekMeta}>
+              Qui mange, pour prévoir les proportions
+            </Text>
+            <View style={styles.table}>
+              <View style={[styles.tableRow, styles.tableHeaderRow]}>
+                <Text style={[styles.dayCell, styles.headerCell]}>Jour</Text>
+                {MEAL_COLUMNS.map(column => (
+                  <Text key={column.id} style={[styles.mealCell, styles.headerCell]}>
+                    {column.label}
+                  </Text>
+                ))}
+              </View>
+              {DAY_INDEXES.map(dayIndex => (
+                <View
+                  key={dayIndex}
+                  style={[styles.tableRow, dayIndex % 2 === 1 && styles.tableRowAlt]}
+                >
+                  <Text style={styles.dayCell}>
+                    {getHistoryDayLabel(week.weekStart, dayIndex)}
+                  </Text>
+                  {MEAL_COLUMNS.map(column => {
+                    const meal = week.meals[`${dayIndex}-${column.id}`];
+                    return (
+                      <View key={column.id} style={styles.mealCell}>
+                        {meal && (meal.people > 0 || meal.dish) ? (
+                          <>
+                            <Text style={styles.mealDish}>
+                              {meal.dish || 'Plat à définir'}
+                            </Text>
+                            <Text style={styles.mealPeople}>
+                              {meal.people}{' '}
+                              {plural(meal.people, 'personne', 'personnes')}
+                            </Text>
+                            {meal.names.length > 0 && (
+                              <Text style={styles.mealNames}>
+                                {meal.names.join(', ')}
+                              </Text>
+                            )}
+                          </>
+                        ) : (
+                          <Text style={styles.mealEmpty}>—</Text>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          </View>
+        ))}
         {error ? (
           <View style={styles.errorCard}>
             <Text style={styles.errorTitle}>Historique indisponible</Text>
@@ -276,6 +399,7 @@ const styles = StyleSheet.create({
   mealDish: { color: '#263D32', fontSize: 14, fontWeight: '700' },
   mealPeople: { color: '#78847B', fontSize: 12, marginTop: 3 },
   mealEmpty: { color: '#B9C4B9', fontSize: 14 },
+  mealNames: { color: '#315B45', fontSize: 12, marginTop: 3 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 15,
