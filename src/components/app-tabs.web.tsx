@@ -43,6 +43,9 @@ export default function AppTabs() {
           <TabTrigger name="shopping-list" href="/shopping-list" asChild>
             <TabButton>Courses</TabButton>
           </TabTrigger>
+          <TabTrigger name="stock" href={'/stock' as never} asChild>
+            <TabButton>Stock</TabButton>
+          </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>Historique</TabButton>
           </TabTrigger>

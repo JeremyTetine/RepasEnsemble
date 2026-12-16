@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -43,6 +42,7 @@ export default function InvitationsScreen() {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
   const [now, setNow] = useState<number>(0);
   const [invitedEmail, setInvitedEmail] = useState('');
   const [linkToShow, setLinkToShow] =
@@ -76,7 +76,7 @@ export default function InvitationsScreen() {
           ? error.message
           : 'Impossible de charger les invitations.';
 
-      Alert.alert('Invitations indisponibles', message);
+      setInvitationNotice({ type: 'error', message: 'Impossible de charger les invitations.' });
     } finally {
       setLoading(false);
     }
@@ -225,71 +225,40 @@ export default function InvitationsScreen() {
     }
   }
 
-  async function revokeInvitation(invitation: Invitation) {
-    Alert.alert(
-      'Révoquer l’invitation ?',
-      'Ce lien ne pourra plus être utilisé.',
-      [
-        {
-          text: 'Annuler',
-          style: 'cancel',
-        },
-        {
-          text: 'Révoquer',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              if (!currentMember?.familyId) {
-                throw new Error('Aucune famille active.');
-              }
-
-              const { data, error } = await supabase
-                .from('family_invitations')
-                .update({
-                  revoked_at: new Date().toISOString(),
-                })
-                .eq('id', invitation.id)
-                .eq('family_id', currentMember.familyId)
-                .is('revoked_at', null)
-                .is('used_at', null)
-                .select('id, revoked_at');
-
-              if (error) throw error;
-
-              if (!data || data.length === 0) {
-                throw new Error(
-                  'Aucune invitation n’a été révoquée. Elle est peut-être déjà utilisée, révoquée ou inaccessible.'
-                );
-              }
-
-              if (qrToShow?.id === invitation.id) {
-                setQrToShow(null);
-              }
-
-              if (linkToShow?.id === invitation.id) {
-                setLinkToShow(null);
-              }
-
-              await loadInvitations();
-
-              setInvitationNotice({
-                type: 'success',
-                message: 'Invitation révoquée avec succès.',
-              });
-            } catch (error: unknown) {
-              const message =
-                error instanceof Error
-                  ? error.message
-                  : 'Une erreur inconnue est survenue.';
-
-              Alert.alert('Révocation impossible', message);
-            }
-          },
-        },
-      ]
-    );
+  async function confirmRevokeInvitation(invitation: Invitation) {
+    try {
+      if (!currentMember?.familyId) {
+        throw new Error('Aucune famille active.');
+      }
+      const { data, error } = await supabase
+        .from('family_invitations')
+        .update({ revoked_at: new Date().toISOString() })
+        .eq('id', invitation.id)
+        .eq('family_id', currentMember.familyId)
+        .is('revoked_at', null)
+        .is('used_at', null)
+        .select('id, revoked_at');
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error(
+          "Aucune invitation n'a été révoquée. Elle est peut-être déjà utilisée ou révoquée."
+        );
+      }
+      if (qrToShow?.id === invitation.id) setQrToShow(null);
+      if (linkToShow?.id === invitation.id) setLinkToShow(null);
+      setPendingRevoke(null);
+      await loadInvitations();
+      setInvitationNotice({
+        type: 'success',
+        message: 'Invitation révoquée.',
+      });
+    } catch {
+      setInvitationNotice({
+        type: 'error',
+        message: 'Révocation impossible. Réessaie dans un instant.',
+      });
+    }
   }
-
   async function copyInvitation(invitation: Invitation) {
     let link: string;
 
@@ -373,12 +342,13 @@ export default function InvitationsScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => router.push('/explore')}
           style={styles.backButton}
         >
-          <Text style={styles.backText}>‹ Retour</Text>
+          <Text style={styles.backText}>‹ Retour à la famille</Text>
         </Pressable>
 
+        <Text style={styles.eyebrow}>REPAS ENSEMBLE</Text>
         <Text style={styles.title}>Invitations</Text>
 
         <Image
@@ -389,11 +359,11 @@ export default function InvitationsScreen() {
         />
 
         <Text style={styles.subtitle}>
-          Jusqu’à cinq testeurs peuvent rejoindre la famille.
+          Invite les membres de ta famille par e-mail ou par QR code. Chaque lien est personnel et valable 7 jours.
         </Text>
 
         {currentMember?.role === 'admin' ? (
-          <View>
+          <View style={styles.formCard}>
             {invitationNotice ? (
               <Text
                 accessibilityRole="alert"
@@ -472,7 +442,14 @@ export default function InvitationsScreen() {
             </Text>
           </View>
         ) : (
-          invitations.map(invitation => {
+          <>
+            <Text style={styles.sectionTitle}>Invitations envoyées</Text>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.headerCell, styles.cellInvite]}>Invitation</Text>
+              <Text style={[styles.headerCell, styles.cellStatus]}>Statut</Text>
+              <Text style={[styles.headerCell, styles.cellExpiry]}>Expire le</Text>
+            </View>
+            {invitations.map(invitation => {
             const expired =
               now > 0 &&
               new Date(invitation.expires_at).getTime() <= now;
@@ -486,27 +463,44 @@ export default function InvitationsScreen() {
                 key={invitation.id}
                 style={styles.invitationCard}
               >
-                <Text style={styles.invitationType}>
-                  {invitation.invited_email
-                    ? 'Invitation par e-mail'
-                    : 'Invitation par QR code'}
-                </Text>
-
-                {invitation.invited_email ? (
-                  <Text style={styles.invitedEmail}>
-                    Pour : {invitation.invited_email}
+                <View style={styles.rowTop}>
+                  <View style={styles.cellInvite}>
+                    <Text style={styles.invitationType}>
+                      {invitation.invited_email
+                        ? 'Invitation par e-mail'
+                        : 'Invitation par QR code'}
+                    </Text>
+                    {invitation.invited_email ? (
+                      <Text style={styles.invitedEmail}>
+                        {invitation.invited_email}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.cellStatus}>
+                    <Text
+                      style={[
+                        styles.statusPill,
+                        active
+                          ? styles.statusActive
+                          : styles.statusInactive,
+                      ]}
+                    >
+                      {used
+                        ? 'Utilisée'
+                        : revoked
+                          ? 'Révoquée'
+                          : expired
+                            ? 'Expirée'
+                            : 'Active'}
+                    </Text>
+                  </View>
+                  <Text style={[styles.expiry, styles.cellExpiry]}>
+                    {new Date(invitation.expires_at).toLocaleDateString(
+                      'fr-FR',
+                      { day: 'numeric', month: 'short' }
+                    )}
                   </Text>
-                ) : null}
-
-                <Text style={styles.status}>
-                  {used
-                    ? 'Utilisée'
-                    : revoked
-                      ? 'Révoquée'
-                      : expired
-                        ? 'Expirée'
-                        : 'Active'}
-                </Text>
+                </View>
 
                 {active && (
                   <View style={styles.actions}>
@@ -533,7 +527,7 @@ export default function InvitationsScreen() {
                         styles.actionButton,
                         styles.revokeButton,
                       ]}
-                      onPress={() => void revokeInvitation(invitation)}
+                      onPress={() => setPendingRevoke(invitation.id)}
                     >
                       <Text
                         style={[
@@ -547,6 +541,31 @@ export default function InvitationsScreen() {
                   </View>
                 )}
 
+                {pendingRevoke === invitation.id ? (
+                  <View style={styles.confirmBox}>
+                    <Text style={styles.confirmText}>
+                      Révoquer ce lien ? Il ne pourra plus être utilisé.
+                    </Text>
+                    <View style={styles.actions}>
+                      <Pressable
+                        style={[styles.actionButton, styles.revokeButton]}
+                        onPress={() =>
+                          void confirmRevokeInvitation(invitation)
+                        }
+                      >
+                        <Text style={[styles.actionText, styles.revokeText]}>
+                          Oui, révoquer
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.actionButton}
+                        onPress={() => setPendingRevoke(null)}
+                      >
+                        <Text style={styles.actionText}>Annuler</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
                 {qrToShow?.id === invitation.id && active ? (
                   <View style={styles.qrContainer}>
                     <Text style={styles.qrTitle}>
@@ -588,7 +607,8 @@ export default function InvitationsScreen() {
                 ) : null}
               </View>
             );
-          })
+            })}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -598,7 +618,7 @@ export default function InvitationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#F7F5EF',
   },
   center: {
     flex: 1,
@@ -606,7 +626,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: {
-    padding: 22,
+    padding: 18,
+    paddingTop: 96,
+    maxWidth: 860,
+    width: '100%',
+    alignSelf: 'center',
     paddingBottom: 40,
   },
   backButton: {
@@ -788,4 +812,89 @@ const styles = StyleSheet.create({
     color: '#315B45',
     fontWeight: '700',
   },
-});
+  eyebrow: {
+    color: '#78847B',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 4,
+  },
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 17,
+    padding: 14,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#E8EDE7',
+  },
+  sectionTitle: {
+    color: '#263D32',
+    fontSize: 18,
+    fontWeight: '800',
+    marginTop: 22,
+    marginBottom: 10,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#315B45',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  headerCell: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  rowTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  cellInvite: {
+    flex: 2.2,
+    paddingRight: 8,
+  },
+  cellStatus: {
+    flex: 1.1,
+    alignItems: 'flex-start',
+    paddingRight: 8,
+  },
+  cellExpiry: {
+    flex: 0.9,
+    textAlign: 'right',
+  },
+  statusPill: {
+    fontSize: 12,
+    fontWeight: '800',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  statusActive: {
+    backgroundColor: '#E9EFE9',
+    color: '#315B45',
+  },
+  statusInactive: {
+    backgroundColor: '#EEF0EC',
+    color: '#78847B',
+  },
+  expiry: {
+    color: '#526B59',
+    fontSize: 13,
+    fontWeight: '700',
+    paddingTop: 4,
+  },
+  confirmBox: {
+    marginTop: 12,
+    backgroundColor: '#FFF5F3',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#F0D8D4',
+  },
+  confirmText: {
+    color: '#7A3B34',
+    fontWeight: '700',
+    marginBottom: 4,
+  },});
