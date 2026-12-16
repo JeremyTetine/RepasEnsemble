@@ -58,6 +58,20 @@ type AssignmentRow = {
 
 type Recipe = RecipeRow & { ingredients: IngredientRow[] };
 
+type StockRow = {
+  name: string;
+  quantity: number;
+};
+
+function normalizeName(value: string) {
+  return value
+    .toLocaleLowerCase('fr-FR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .trim();
+}
 const DAYS = SURVEY_DAYS;
 const RECIPE_CATEGORIES: { id: RecipeCategory; label: string }[] = [
   { id: 'starter', label: 'Entrée' },
@@ -109,6 +123,7 @@ export default function RecipesScreen() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<RecipeCategory | 'all'>('all');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [stockItems, setStockItems] = useState<StockRow[]>([]);
   const responsesClosed = isSurveyPeriodClosed(weekStart, now);
 
   const visibleRecipes = useMemo(() => {
@@ -119,10 +134,27 @@ export default function RecipesScreen() {
       .sort((left, right) => left.name.localeCompare(right.name, 'fr-FR'));
   }, [categoryFilter, recipes, search]);
 
+  const stockSuggestions = useMemo(() => {
+    const available = new Map<string, number>();
+    for (const item of stockItems) {
+      const key = normalizeName(item.name);
+      available.set(key, (available.get(key) || 0) + item.quantity);
+    }
+    return recipes
+      .filter(recipe => recipe.ingredients.length > 0)
+      .map(recipe => {
+        const missing = recipe.ingredients.filter(
+          ingredient => (available.get(normalizeName(ingredient.name)) || 0) <= 0
+        );
+        return { recipe, missing };
+      })
+      .filter(entry => entry.missing.length <= 2)
+      .sort((left, right) => left.missing.length - right.missing.length || left.recipe.name.localeCompare(right.recipe.name, 'fr-FR'));
+  }, [recipes, stockItems]);
   const load = useCallback(async () => {
     if (!familyId) return;
     try {
-      const [recipesResult, ingredientsResult, assignmentsResult] =
+      const [recipesResult, ingredientsResult, assignmentsResult, stockResult] =
         await Promise.all([
           supabase
             .from('family_recipes')
@@ -141,6 +173,10 @@ export default function RecipesScreen() {
             .select('day_index, meal_id, recipe_id')
             .eq('family_id', familyId)
             .eq('week_start', weekStart),
+          supabase
+            .from('family_stock_items')
+            .select('name, quantity')
+            .eq('family_id', familyId),
         ]);
 
       const queryError =
@@ -168,6 +204,7 @@ export default function RecipesScreen() {
           ),
         }))
       );
+      setStockItems(((stockResult.data || []) as StockRow[]).map(item => ({ name: item.name, quantity: Number(item.quantity) })));
       setAssignments(
         Object.fromEntries(
           ((assignmentsResult.data || []) as AssignmentRow[]).map(
@@ -200,6 +237,7 @@ export default function RecipesScreen() {
     setError,
     setMigrationMissing,
     setRecipes,
+    setStockItems,
     weekStart,
   ]);
 
@@ -665,6 +703,48 @@ export default function RecipesScreen() {
             </View>
           </View>
 
+          <Text style={styles.sectionTitle}>Avec ce qu’on a à la maison</Text>
+          <Text style={styles.hint}>
+            Recettes faisables avec le stock du frigo, du cellier et du congélateur, ou auxquelles il manque au plus deux ingrédients.
+          </Text>
+          {stockItems.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.message}>
+                Le stock est vide pour le moment. Remplis-le dans l’onglet Stock et les idées apparaîtront ici.
+              </Text>
+            </View>
+          ) : stockSuggestions.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.message}>
+                Aucune recette du carnet n’est proche avec le stock actuel.
+              </Text>
+            </View>
+          ) : (
+            stockSuggestions.map(({ recipe, missing }) => (
+              <View key={`stock-${recipe.id}`} style={styles.card}>
+                <View style={styles.recipeHeading}>
+                  <Text style={styles.cardTitle}>{recipe.name}</Text>
+                  <Text style={[styles.badge, missing.length === 0 ? styles.verified : styles.unverified]}>
+                    {missing.length === 0 ? 'Faisable maintenant' : `Manque ${missing.length} ingrédient${missing.length > 1 ? 's' : ''}`}
+                  </Text>
+                </View>
+                <Text style={styles.message}>
+                  {missing.length === 0
+                    ? 'Tous les ingrédients sont dans le stock.'
+                    : `Il manque : ${missing.map(ingredient => ingredient.name).join(', ')}.`}
+                </Text>
+                <View style={styles.buttonRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setSelectedRecipe(recipe)}
+                    style={styles.secondaryButton}
+                  >
+                    <Text style={styles.secondaryButtonText}>Détails</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))
+          )}
           <Text style={styles.sectionTitle}>Carnet de recettes</Text>
           <TextInput
             style={styles.searchInput}
