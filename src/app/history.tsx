@@ -20,13 +20,17 @@ import {
   HistoryWeek,
 } from '@/lib/history';
 import { getParisWeek } from '@/lib/week';
-import { MEALS } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 
-function getMealLabel(mealId: string) {
-  return MEALS.find(meal => meal.id === mealId)?.label || mealId;
-}
+const DAY_INDEXES = [0, 1, 2, 3, 4, 5, 6];
+const MEAL_COLUMNS = [
+  { id: 'lunch', label: 'Déjeuner' },
+  { id: 'dinner', label: 'Dîner' },
+];
 
+function plural(count: number, singular: string, pluralForm: string) {
+  return count > 1 ? pluralForm : singular;
+}
 export default function HistoryScreen() {
   const { currentMember } = useCurrentMember();
   const familyId = currentMember?.familyId;
@@ -129,31 +133,53 @@ export default function HistoryScreen() {
                 {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
               </Text>
               <Text style={styles.weekMeta}>
-                {week.plannedMeals} plat(s) prévu(s) · {week.totalPeople}{' '}
-                présence(s) confirmée(s)
+                {week.plannedMeals}{' '}
+                {plural(week.plannedMeals, 'plat prévu', 'plats prévus')} ·{' '}
+                {week.totalPeople}{' '}
+                {plural(week.totalPeople, 'présence confirmée', 'présences confirmées')}
               </Text>
-
-              {week.meals.map(meal => (
-                <View
-                  key={`${meal.dayIndex}-${meal.mealId}`}
-                  style={styles.mealRow}
-                >
-                  <Text style={styles.mealDay}>
-                    {getHistoryDayLabel(week.weekStart, meal.dayIndex)} ·{' '}
-                    {getMealLabel(meal.mealId)}
-                  </Text>
-                  <Text style={styles.mealDish}>
-                    {meal.dish || 'Aucun plat noté'}
-                  </Text>
-                  <Text style={styles.mealPeople}>
-                    {meal.people} personne(s)
-                  </Text>
+              <View style={styles.table}>
+                <View style={[styles.tableRow, styles.tableHeaderRow]}>
+                  <Text style={[styles.dayCell, styles.headerCell]}>Jour</Text>
+                  {MEAL_COLUMNS.map(column => (
+                    <Text key={column.id} style={[styles.mealCell, styles.headerCell]}>
+                      {column.label}
+                    </Text>
+                  ))}
                 </View>
-              ))}
+                {DAY_INDEXES.map(dayIndex => (
+                  <View key={dayIndex} style={[styles.tableRow, dayIndex % 2 === 1 && styles.tableRowAlt]}>
+                    <Text style={styles.dayCell}>
+                      {getHistoryDayLabel(week.weekStart, dayIndex)}
+                    </Text>
+                    {MEAL_COLUMNS.map(column => {
+                      const meal = week.meals.find(
+                        item => item.dayIndex === dayIndex && item.mealId === column.id
+                      );
+                      return (
+                        <View key={column.id} style={styles.mealCell}>
+                          {meal ? (
+                            <>
+                              <Text style={styles.mealDish}>
+                                {meal.dish || 'Aucun plat noté'}
+                              </Text>
+                              <Text style={styles.mealPeople}>
+                                {meal.people}{' '}
+                                {plural(meal.people, 'personne', 'personnes')}
+                              </Text>
+                            </>
+                          ) : (
+                            <Text style={styles.mealEmpty}>—</Text>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
             </View>
           ))
         )}
-
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/')}
@@ -167,13 +193,20 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8F4' },
-  content: { padding: 18, paddingBottom: 44 },
+  container: { flex: 1, backgroundColor: '#F7F5EF' },
+  content: {
+    padding: 18,
+    paddingTop: 96,
+    paddingBottom: 44,
+    maxWidth: 860,
+    width: '100%',
+    alignSelf: 'center',
+  },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#F7F5EF',
     gap: 10,
   },
   loadingText: { color: '#78847B' },
@@ -205,15 +238,44 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   weekMeta: { color: '#78847B', fontSize: 12, marginTop: 5, marginBottom: 10 },
-  mealRow: {
-    backgroundColor: '#F7F8F4',
-    borderRadius: 11,
-    padding: 11,
-    marginBottom: 7,
+  table: {
+    borderWidth: 1,
+    borderColor: '#E1E8E0',
+    borderRadius: 12,
+    overflow: 'hidden',
   },
-  mealDay: { color: '#315B45', fontSize: 12, fontWeight: '800' },
-  mealDish: { color: '#263D32', fontSize: 15, fontWeight: '700', marginTop: 4 },
-  mealPeople: { color: '#78847B', fontSize: 12, marginTop: 4 },
+  tableRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#E8EDE7',
+  },
+  tableRowAlt: { backgroundColor: '#F7F5EF' },
+  tableHeaderRow: {
+    backgroundColor: '#315B45',
+    borderTopWidth: 0,
+  },
+  headerCell: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  dayCell: {
+    width: 92,
+    padding: 10,
+    color: '#315B45',
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'capitalize',
+  },
+  mealCell: {
+    flex: 1,
+    padding: 10,
+    borderLeftWidth: 1,
+    borderLeftColor: '#E8EDE7',
+  },
+  mealDish: { color: '#263D32', fontSize: 14, fontWeight: '700' },
+  mealPeople: { color: '#78847B', fontSize: 12, marginTop: 3 },
+  mealEmpty: { color: '#B9C4B9', fontSize: 14 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 15,

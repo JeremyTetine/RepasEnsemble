@@ -56,6 +56,42 @@ type Notice = {
 // Sur le web, Alert.alert n'affiche rien : on montre les erreurs dans
 // l'interface à la place, et ce filet de sécurité évite la page blanche
 // si un écran connecté plante au chargement.
+const MEMBER_CACHE_KEY = '@repas_cached_member';
+
+async function cacheMember(member: FamilyMember) {
+  try {
+    await authStorage.setItem(MEMBER_CACHE_KEY, JSON.stringify(member));
+  } catch {
+    // Le cache est un confort, pas une obligation.
+  }
+}
+
+async function readCachedMember(): Promise<FamilyMember | null> {
+  try {
+    const raw = await authStorage.getItem(MEMBER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.id && parsed?.familyId && parsed?.name) {
+      return {
+        id: parsed.id,
+        name: parsed.name,
+        role: parsed.role === 'admin' ? 'admin' : 'member',
+        familyId: parsed.familyId,
+      };
+    }
+  } catch {
+    // Cache illisible, on repart proprement.
+  }
+  return null;
+}
+
+async function clearCachedMember() {
+  try {
+    await authStorage.removeItem(MEMBER_CACHE_KEY);
+  } catch {
+    // Rien de bloquant.
+  }
+}
 class AppErrorBoundary extends Component<
   { children: ReactNode },
   { error: Error | null }
@@ -214,12 +250,14 @@ export default function TabLayout() {
       return;
     }
 
-    setCurrentMember({
+    const member: FamilyMember = {
       id: data.id,
       name: data.name,
       role: data.role === 'admin' ? 'admin' : 'member',
       familyId: data.family_id,
-    });
+    };
+    setCurrentMember(member);
+    void cacheMember(member);
     try {
       await registerPushToken(data.family_id, data.id);
     } catch {
@@ -244,6 +282,8 @@ export default function TabLayout() {
             data.session.user.id
           );
           if (!user) {
+            setCurrentMember(null);
+            void clearCachedMember();
             setPendingConfirmationEmail(data.session.user.email ?? null);
             return;
           }
@@ -261,6 +301,9 @@ export default function TabLayout() {
             }
           }
           await loadMember(user.id);
+        } else {
+          setCurrentMember(null);
+          void clearCachedMember();
         }
       } catch {
         if (mounted) {
@@ -388,6 +431,7 @@ export default function TabLayout() {
       if (event === 'USER_UPDATED' && recoveryFlowActive.current) return;
 
       if (event === 'SIGNED_OUT') {
+        void clearCachedMember();
         recoveryFlowActive.current = false;
         signupConfirmationPending.current = false;
         setCurrentMember(null);
@@ -449,6 +493,12 @@ export default function TabLayout() {
           await handleAuthUrl(initialUrl);
         } else {
           setPasswordRecoveryState({ status: 'idle' });
+          const cachedMember = await readCachedMember();
+          if (cachedMember && mounted) {
+            setCurrentMember(cachedMember);
+            setLoading(false);
+            await SplashScreen.hideAsync();
+          }
           await restoreSession();
           if (initialUrl) await handleAuthUrl(initialUrl);
         }
