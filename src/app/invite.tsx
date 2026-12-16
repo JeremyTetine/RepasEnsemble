@@ -2,6 +2,7 @@ import { useCurrentMember } from '@/contexts/UserContext';
 import { authStorage } from '@/lib/auth-storage';
 import {
   acceptFamilyInvitationOnce,
+  clearPendingFamilyInvitation,
   assertInvitationFamilyMatch,
   InvitationAcceptedCleanupError,
   getFamilyInvitationErrorMessage,
@@ -32,6 +33,7 @@ export default function InviteScreen() {
   const { authUserId, setCurrentMember } = useCurrentMember();
   const [accepting, setAccepting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [emailMismatch, setEmailMismatch] = useState(false);
   const [acceptedInvitation, setAcceptedInvitation] = useState<{
     userId: string;
     token: string;
@@ -142,6 +144,15 @@ export default function InviteScreen() {
         throw new Error('Membre introuvable après l’invitation.');
       }
     } catch (error: unknown) {
+      const message = getFamilyInvitationErrorMessage(error);
+      if (!familyId && message.includes('autre adresse')) {
+        setEmailMismatch(true);
+        try {
+          await clearPendingFamilyInvitation(authStorage, token);
+        } catch {
+          // Le bouton Ignorer permettra de repartir quand meme.
+        }
+      }
       setNotice(
         familyId
           ? `Invitation acceptée, mais le planning n’a pas pu être chargé : ${
@@ -190,16 +201,14 @@ export default function InviteScreen() {
         ) : null}
         <Pressable
           style={[styles.button, accepting && styles.disabled]}
-          onPress={acceptInvitation}
-          disabled={accepting || !token}
+          onPress={emailMismatch ? () => router.replace('/') : acceptInvitation}
+          disabled={accepting || (!token && !emailMismatch)}
         >
           {accepting ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.buttonText}>
-              {acceptedFamilyId
-                ? 'Réessayer le chargement'
-                : 'Rejoindre la famille'}
+              {emailMismatch ? 'Ignorer et aller au planning' : acceptedFamilyId ? 'Réessayer le chargement' : 'Rejoindre la famille'}
             </Text>
           )}
         </Pressable>
