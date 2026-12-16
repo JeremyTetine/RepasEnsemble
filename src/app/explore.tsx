@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,11 +21,20 @@ type FamilyMember = {
   role: 'admin' | 'member';
 };
 
+type FoodPreferenceRow = {
+  member_id: string;
+  preferences: string[];
+  allergies: string[];
+  restrictions: string[];
+};
 export default function FamilyScreen() {
   const { currentMember, setCurrentMember } = useCurrentMember();
   const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [foodPreferences, setFoodPreferences] = useState<FoodPreferenceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
 
   async function logout() {
     if (signingOut) return;
@@ -38,7 +46,7 @@ export default function FamilyScreen() {
       router.replace('/');
       showLogoutFeedback(
         'Déconnexion réussie',
-        'Vous avez été déconnecté avec succès.'
+        'Tu as été déconnecté avec succès.'
       );
     } catch (error) {
       showLogoutFeedback(
@@ -66,16 +74,22 @@ export default function FamilyScreen() {
           .order('name');
 
         if (error) throw error;
+        const preferencesResult = await supabase
+          .from('food_preferences')
+          .select('member_id, preferences, allergies, restrictions')
+          .eq('family_id', currentMember.familyId);
+        if (!preferencesResult.error) {
+          setFoodPreferences(
+            (preferencesResult.data || []) as FoodPreferenceRow[]
+          );
+        }
         setMembers((data || []).map(member => ({
           id: member.id,
           name: member.name,
           role: member.role === 'admin' ? 'admin' : 'member',
         })));
-      } catch (error: any) {
-        Alert.alert(
-          'Erreur',
-          error.message || 'Impossible de récupérer les membres.'
-        );
+      } catch {
+        setNotice('Impossible de récupérer les membres. Réessaie dans un instant.');
       } finally {
         setLoading(false);
       }
@@ -106,51 +120,31 @@ export default function FamilyScreen() {
     };
   }, [currentMember?.familyId]);
 
-  function removeMember(id: string) {
+  async function confirmRemoveMember(id: string) {
     const member = members.find(item => item.id === id);
-
-    if (!member) return;
-
+    if (!member || !currentMember) return;
     if (member.role === 'admin') {
-      Alert.alert(
-        'Suppression impossible',
-        'L’administrateur ne peut pas être supprimé pour le moment.'
-      );
+      setNotice("L'administrateur ne peut pas être retiré pour le moment.");
       return;
     }
-
-    Alert.alert(
-      'Supprimer ce membre ?',
-      'Cette personne sera retirée de la liste.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          style: 'destructive',
-          onPress: async () => {
-            if (currentMember?.role !== 'admin') {
-              Alert.alert('Autorisation requise', 'Seul l’administrateur peut retirer un membre.');
-              return;
-            }
-
-            try {
-              const { error } = await supabase
-                .from('family_members')
-                .delete()
-                .eq('id', id)
-                .eq('family_id', currentMember.familyId);
-
-              if (error) throw error;
-              setMembers(members.filter(item => item.id !== id));
-            } catch (error: any) {
-              Alert.alert('Suppression impossible', error.message || 'Impossible de retirer ce membre.');
-            }
-          },
-        },
-      ]
-    );
+    if (currentMember.role !== 'admin') {
+      setNotice("Seul l'administrateur peut retirer un membre.");
+      return;
+    }
+    try {
+      const { error } = await supabase
+        .from('family_members')
+        .delete()
+        .eq('id', id)
+        .eq('family_id', currentMember.familyId);
+      if (error) throw error;
+      setMembers(members.filter(item => item.id !== id));
+      setPendingRemove(null);
+      setNotice(`${member.name} a été retiré de la famille.`);
+    } catch {
+      setNotice('Impossible de retirer ce membre. Réessaie dans un instant.');
+    }
   }
-
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -194,6 +188,11 @@ export default function FamilyScreen() {
   </View>
 )}
 
+        {notice && (
+          <View style={styles.noticeCard}>
+            <Text style={styles.noticeText}>{notice}</Text>
+          </View>
+        )}
         <View style={styles.actionCard}>
           <Pressable
             style={styles.actionButton}
@@ -205,7 +204,7 @@ export default function FamilyScreen() {
             style={[styles.actionButton, styles.secondaryActionButton]}
             onPress={() => router.push('/preferences')}
           >
-            <Text style={styles.actionButtonText}>Mes préférences alimentaires</Text>
+            <Text style={[styles.actionButtonText, styles.secondaryActionText]}>Mes préférences alimentaires</Text>
           </Pressable>
           {currentMember?.role === 'admin' && (
             <Pressable
@@ -222,7 +221,7 @@ export default function FamilyScreen() {
         <View style={styles.listHeader}>
           <Text style={styles.sectionTitle}>Les membres</Text>
           <Text style={styles.counter}>
-            {members.length} personne(s)
+            {members.length} {members.length > 1 ? 'personnes' : 'personne'}
           </Text>
         </View>
 
@@ -237,41 +236,75 @@ export default function FamilyScreen() {
             </Text>
           </View>
         ) : (
-          members.map(member => (
-            <View key={member.id} style={styles.memberCard}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {member.name.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-
-              <View style={styles.memberInfo}>
-                <Text style={styles.memberName}>
-                  {member.name}
-                </Text>
-                <Text style={styles.memberRole}>
-                  {member.role === 'admin'
-                    ? 'Administrateur de la famille'
-                    : 'Membre de la famille'}
-                </Text>
-              </View>
-
-              {member.role !== 'admin' && (
-                <Pressable
-                  style={styles.deleteButton}
-                  onPress={() => removeMember(member.id)}
-                >
-                  <Text style={styles.deleteText}>
-                    Supprimer
-                  </Text>
-                </Pressable>
-              )}
+          <View style={styles.table}>
+            <View style={[styles.tableRow, styles.tableHeaderRow]}>
+              <Text style={[styles.memberCell, styles.headerCell]}>Membre</Text>
+              <Text style={[styles.infoCell, styles.headerCell]}>Préférences</Text>
+              <Text style={[styles.infoCell, styles.headerCell]}>Allergies</Text>
+              <Text style={[styles.infoCell, styles.headerCell]}>Restrictions</Text>
             </View>
-          ))
+            {members.map((member, index) => {
+              const prefs = foodPreferences.find(
+                item => item.member_id === member.id
+              );
+              const joinList = (list?: string[]) =>
+                list && list.length > 0 ? list.join(', ') : '—';
+              return (
+                <View
+                  key={member.id}
+                  style={[styles.tableRow, index % 2 === 1 && styles.tableRowAlt]}
+                >
+                  <View style={styles.memberCell}>
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarText}>
+                        {member.name.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={styles.memberName}>{member.name}</Text>
+                    <Text style={styles.memberRole}>
+                      {member.id === currentMember?.id
+                        ? "C'est toi"
+                        : member.role === 'admin'
+                          ? 'Administrateur'
+                          : 'Membre'}
+                    </Text>
+                    {member.role !== 'admin' &&
+                      currentMember?.role === 'admin' &&
+                      (pendingRemove === member.id ? (
+                        <View style={styles.confirmRow}>
+                          <Pressable
+                            style={styles.confirmButton}
+                            onPress={() => void confirmRemoveMember(member.id)}
+                          >
+                            <Text style={styles.confirmText}>Retirer</Text>
+                          </Pressable>
+                          <Pressable
+                            style={styles.cancelButton}
+                            onPress={() => setPendingRemove(null)}
+                          >
+                            <Text style={styles.cancelText}>Annuler</Text>
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <Pressable
+                          style={styles.deleteButton}
+                          onPress={() => setPendingRemove(member.id)}
+                        >
+                          <Text style={styles.deleteText}>Retirer</Text>
+                        </Pressable>
+                      ))}
+                  </View>
+                  <Text style={styles.infoCell}>{joinList(prefs?.preferences)}</Text>
+                  <Text style={styles.infoCell}>{joinList(prefs?.allergies)}</Text>
+                  <Text style={styles.infoCell}>{joinList(prefs?.restrictions)}</Text>
+                </View>
+              );
+            })}
+          </View>
         )}
 
         <Text style={styles.footer}>
-          Les membres sont synchronisés avec Supabase. ❤️
+          Ta famille, tes repas, tes moments partagés ❤️
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -279,43 +312,41 @@ export default function FamilyScreen() {
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F7F5EF', justifyContent: 'center' },
+  content: {
+    padding: 18,
+    paddingTop: 96,
+    paddingBottom: 44,
+    maxWidth: 860,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  loadingText: { textAlign: 'center', marginTop: 12, color: '#315B45' },
+  eyebrow: {
+    color: '#78847B',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+  title: { color: '#263D32', fontSize: 28, fontWeight: '800', marginTop: 4 },
   banner: {
     width: '100%',
     height: 150,
-    borderRadius: 18,
+    borderRadius: 17,
     marginTop: 16,
+    marginBottom: 14,
+  },
+  subtitle: {
+    color: '#78847B',
+    fontSize: 14,
+    lineHeight: 20,
     marginBottom: 18,
   },
-  actionCard: {
+  logoutCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 17,
     padding: 14,
-    borderWidth: 1,
-    borderColor: '#E8EDE7',
-  },
-  actionButton: {
-    backgroundColor: '#315B45',
-    padding: 15,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  actionButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  secondaryActionButton: {
-    backgroundColor: '#E8F0E7',
-    marginTop: 9,
-  },
-  secondaryActionText: {
-    color: '#315B45',
-  },
-    logoutCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 20,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: '#E8EDE7',
   },
@@ -326,134 +357,67 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   logoutButton: {
-    backgroundColor: '#B45D54',
+    backgroundColor: '#FFF5F3',
+    borderWidth: 1,
+    borderColor: '#F0D8D4',
     padding: 13,
     borderRadius: 12,
     alignItems: 'center',
   },
-  logoutButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
+  logoutButtonText: { color: '#B45D54', fontSize: 14, fontWeight: '800' },
+  noticeCard: {
+    backgroundColor: '#E9EFE9',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#D7E2D5',
   },
-  container: {
-    flex: 1,
-    backgroundColor: '#F7F8F4',
-    justifyContent: 'center',
-  },
-  content: {
-    padding: 22,
-    paddingBottom: 45,
-  },
-  loadingText: {
-    textAlign: 'center',
-    marginTop: 12,
-    color: '#315B45',
-  },
-  eyebrow: {
-    color: '#789078',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 2,
-    marginTop: 12,
-  },
-  title: {
-    fontSize: 29,
-    fontWeight: '800',
-    color: '#263D32',
-    marginTop: 8,
-  },
-  subtitle: {
-    color: '#78847B',
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 9,
-    marginBottom: 25,
-  },
-  form: {
+  noticeText: { color: '#315B45', fontSize: 13, lineHeight: 19 },
+  actionCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 19,
+    borderRadius: 17,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E8EDE7',
   },
-  formTitle: {
-    color: '#263D32',
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 20,
-  },
-  label: {
-    color: '#526B59',
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#F7F8F4',
-    borderWidth: 1,
-    borderColor: '#E1E8E0',
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 15,
-    color: '#263D32',
-    marginBottom: 17,
-  },
-  addButton: {
+  actionButton: {
     backgroundColor: '#315B45',
-    padding: 16,
-    borderRadius: 13,
+    padding: 15,
+    borderRadius: 12,
     alignItems: 'center',
-    marginTop: 4,
   },
-  addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
+  actionButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  secondaryActionButton: { backgroundColor: '#E8F0E7', marginTop: 9 },
+  secondaryActionText: { color: '#315B45' },
   listHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 29,
-    marginBottom: 14,
+    marginTop: 24,
+    marginBottom: 12,
   },
-  sectionTitle: {
-    color: '#263D32',
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  counter: {
-    color: '#789078',
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  sectionTitle: { color: '#263D32', fontSize: 20, fontWeight: '800' },
+  counter: { color: '#78847B', fontSize: 12, fontWeight: '600' },
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 17,
     padding: 25,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E8EDE7',
   },
-  emptyIcon: {
-    fontSize: 35,
-    marginBottom: 12,
-  },
-  emptyTitle: {
-    color: '#263D32',
-    fontSize: 16,
-    fontWeight: '800',
-  },
+  emptyIcon: { fontSize: 35, marginBottom: 12 },
+  emptyTitle: { color: '#263D32', fontSize: 16, fontWeight: '800' },
   emptyText: {
-    color: '#87928A',
+    color: '#78847B',
     fontSize: 13,
     marginTop: 7,
     textAlign: 'center',
   },
   memberCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 17,
     padding: 13,
     flexDirection: 'row',
     alignItems: 'center',
@@ -465,42 +429,60 @@ const styles = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: 22,
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#E9EFE9',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: {
-    color: '#315B45',
-    fontSize: 18,
-    fontWeight: '800',
+  avatarText: { color: '#315B45', fontSize: 18, fontWeight: '800' },
+  memberInfo: { flex: 1, marginLeft: 12 },
+  memberName: { color: '#263D32', fontSize: 15, fontWeight: '800' },
+  memberRole: { color: '#78847B', fontSize: 12, marginTop: 4 },
+  deleteButton: { padding: 8 },
+  deleteText: { color: '#B45D54', fontSize: 12, fontWeight: '700' },
+  confirmRow: { flexDirection: 'row', gap: 8 },
+  confirmButton: {
+    backgroundColor: '#B45D54',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  memberInfo: {
+  confirmText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  cancelButton: {
+    backgroundColor: '#E8F0E7',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  cancelText: { color: '#315B45', fontSize: 12, fontWeight: '800' },
+  table: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E1E8E0',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#E8EDE7',
+  },
+  tableRowAlt: { backgroundColor: '#F7F5EF' },
+  tableHeaderRow: { backgroundColor: '#315B45', borderTopWidth: 0 },
+  headerCell: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  memberCell: { width: 150, padding: 10 },
+  infoCell: {
     flex: 1,
-    marginLeft: 12,
-  },
-  memberName: {
+    padding: 10,
+    borderLeftWidth: 1,
+    borderLeftColor: '#E8EDE7',
     color: '#263D32',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  memberRole: {
-    color: '#87928A',
-    fontSize: 11,
-    marginTop: 4,
-  },
-  deleteButton: {
-    padding: 8,
-  },
-  deleteText: {
-    color: '#B45D54',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  footer: {
+    fontSize: 13,
+    lineHeight: 18,
+  },  footer: {
     color: '#87928A',
     textAlign: 'center',
     fontSize: 12,
     lineHeight: 19,
-    marginTop: 28,
+    marginTop: 24,
   },
 });
