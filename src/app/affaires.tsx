@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Category = 'tetine' | 'doudou' | 'cours' | 'autre';
 type Location = 'maison' | 'appartement';
+
+type CollectionItem = { id: string; brand: string; model: string; universe: string | null; owned: boolean; photo_url: string | null; };
 
 type PersonalItem = {
   id: string;
@@ -44,6 +47,8 @@ export default function AffairesScreen() {
   const isAdmin = currentMember?.role === 'admin';
 
   const [items, setItems] = useState<PersonalItem[]>([]);
+  const [collection, setCollection] = useState<CollectionItem[]>([]);
+  const [universe, setUniverse] = useState<'adulte' | 'bebe'>('adulte');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -86,6 +91,39 @@ export default function AffairesScreen() {
     return () => { cancelled = true; };
   }, [isAdmin, authUserId]);
 
+  useEffect(() => {
+    if (!isAdmin || !authUserId) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('personal_collection_items')
+        .select('id, brand, model, universe, owned, photo_url')
+        .eq('owner_user_id', authUserId)
+        .order('brand')
+        .order('model');
+      if (cancelled) return;
+      if (error) setNotice('Impossible de charger ta collection pour le moment.');
+      else setCollection((data ?? []) as CollectionItem[]);
+    })();
+    return () => { cancelled = true; };
+  }, [isAdmin, authUserId]);
+
+  const toggleOwned = async (entry: CollectionItem) => {
+    const next = !entry.owned;
+    setCollection((current) =>
+      current.map((item) => (item.id === entry.id ? { ...item, owned: next } : item))
+    );
+    const { error } = await supabase
+      .from('personal_collection_items')
+      .update({ owned: next, updated_at: new Date().toISOString() })
+      .eq('id', entry.id);
+    if (error) {
+      setNotice("La case n'a pas ete enregistree.");
+      setCollection((current) =>
+        current.map((item) => (item.id === entry.id ? { ...item, owned: entry.owned } : item))
+      );
+    }
+  };
   const addItem = async () => {
     const cleanName = name.trim();
     if (!cleanName || !authUserId || adding) return;
@@ -284,6 +322,37 @@ export default function AffairesScreen() {
             );
           })
         )}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>
+            Ma collection de tetines · {collection.filter((entry) => entry.owned).length} / {collection.length}
+          </Text>
+          <View style={styles.pillRow}>
+            <Pressable onPress={() => setUniverse('adulte')} style={[styles.pill, universe === 'adulte' && styles.pillActive]}>
+              <Text style={[styles.pillText, universe === 'adulte' && styles.pillTextActive]}>Adulte</Text>
+            </Pressable>
+            <Pressable onPress={() => setUniverse('bebe')} style={[styles.pill, universe === 'bebe' && styles.pillActive]}>
+              <Text style={[styles.pillText, universe === 'bebe' && styles.pillTextActive]}>Bebe</Text>
+            </Pressable>
+          </View>
+          {collection.filter((entry) => entry.universe === universe).length === 0 ? (
+            <Text style={styles.empty}>Aucune reference pour le moment.</Text>
+          ) : (
+            collection
+              .filter((entry) => entry.universe === universe)
+              .map((entry) => (
+                <Pressable key={entry.id} onPress={() => void toggleOwned(entry)} style={styles.row}>
+                  {entry.photo_url ? (
+                    <Image source={{ uri: entry.photo_url }} style={styles.collectionPhoto} resizeMode="contain" />
+                  ) : null}
+                  <Text style={styles.itemName}>{entry.owned ? '[x]' : '[ ]'}</Text>
+                  <View style={styles.rowText}>
+                    <Text style={styles.itemName}>{entry.brand} — {entry.model}</Text>
+                    <Text style={styles.itemCategory}>{entry.owned ? "Je l'ai" : 'Pas encore'}</Text>
+                  </View>
+                </Pressable>
+              ))
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -376,5 +445,6 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
+  collectionPhoto: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#F7F5EF' },
   deleteButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
 });
