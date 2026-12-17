@@ -36,7 +36,21 @@ export async function sendFamilyInvitationEmail(
         'message' in payload &&
         typeof payload.message === 'string'
       ) {
-        throw new Error(payload.message);
+        const detail =
+          'providerMessage' in payload
+            ? typeof payload.providerMessage === 'string'
+              ? payload.providerMessage
+              : JSON.stringify(payload.providerMessage)
+            : '';
+        const status =
+          'providerStatus' in payload
+            ? String(payload.providerStatus)
+            : '';
+        throw new Error(
+          detail
+            ? payload.message + ' (Mailjet ' + status + ' : ' + detail + ')'
+            : payload.message
+        );
       }
     }
     throw new Error(error.message);

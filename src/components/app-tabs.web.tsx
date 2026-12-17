@@ -6,10 +6,14 @@ import {
   TabTrigger,
   TabTriggerSlotProps,
 } from 'expo-router/ui';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -20,12 +24,17 @@ import { ThemedView } from './themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 // Navigation web : tous les écrans principaux en onglets visibles
-// (choix de Jérémy le 2026-12-15). Les écrans secondaires sont
+// (choix de Jérémy le 2026-12-15). Sur téléphone (largeur < 700),
+// les onglets principaux restent visibles et défilent au doigt ;
+// Famille et le compte passent dans un menu hamburger
+// (choix de Jérémy le 2026-12-17). Les écrans secondaires sont
 // déclarés en déclencheurs masqués pour rester navigables par les
 // boutons du planning ; sans déclaration, router.push est inerte.
 export default function AppTabs() {
   const { currentMember } = useCurrentMember();
   const isAdmin = currentMember?.role === 'admin';
+  const { width } = useWindowDimensions();
+  const isPhone = width < 700;
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
@@ -34,9 +43,15 @@ export default function AppTabs() {
           <TabTrigger name="home" href="/" asChild>
             <TabButton>Sondage</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Famille</TabButton>
-          </TabTrigger>
+          {isPhone ? (
+            <TabTrigger name="explore" href="/explore" asChild>
+              <HiddenTabButton>Famille</HiddenTabButton>
+            </TabTrigger>
+          ) : (
+            <TabTrigger name="explore" href="/explore" asChild>
+              <TabButton>Famille</TabButton>
+            </TabTrigger>
+          )}
           <TabTrigger name="calendar" href="/calendar" asChild>
             <TabButton>Calendrier</TabButton>
           </TabTrigger>
@@ -97,7 +112,6 @@ export function TabButton({
   ref: _ref,
   ...props
 }: TabTriggerSlotProps) {
-  const isSurvey = String(children) === 'Sondage';
   return (
     <Pressable
       {...props}
@@ -107,12 +121,12 @@ export function TabButton({
     >
       <ThemedView
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={[styles.tabButtonView, isSurvey && styles.surveyButtonView]}
+        style={[styles.tabButtonView, isFocused && styles.focusedButtonView]}
       >
         <ThemedText
           type="small"
           themeColor={isFocused ? 'text' : 'textSecondary'}
-          style={isSurvey ? styles.surveyText : undefined}
+          style={isFocused ? styles.focusedText : undefined}
         >
           {children}
         </ThemedText>
@@ -135,6 +149,15 @@ export function HiddenTabButton({
 }
 
 export function CustomTabList(props: TabListProps) {
+  const { width } = useWindowDimensions();
+  const isPhone = width < 700;
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  function goTo(path: '/explore' | '/profile') {
+    setMenuOpen(false);
+    router.push(path);
+  }
+
   return (
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
@@ -142,8 +165,39 @@ export function CustomTabList(props: TabListProps) {
           Repas Ensemble
         </ThemedText>
 
-        {props.children}
+        {isPhone ? (
+          <>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.phoneTabs}
+              style={styles.phoneScroll}
+            >
+              {props.children}
+            </ScrollView>
+            <Pressable
+              accessibilityLabel="Menu"
+              onPress={() => setMenuOpen(open => !open)}
+              style={styles.burgerButton}
+            >
+              <Text style={styles.burgerText}>{menuOpen ? '✕' : '☰'}</Text>
+            </Pressable>
+          </>
+        ) : (
+          props.children
+        )}
       </ThemedView>
+
+      {isPhone && menuOpen ? (
+        <View style={styles.menuCard}>
+          <Pressable style={styles.menuItem} onPress={() => goTo('/explore')}>
+            <Text style={styles.menuItemText}>Famille</Text>
+          </Pressable>
+          <Pressable style={styles.menuItem} onPress={() => goTo('/profile')}>
+            <Text style={styles.menuItemText}>Mon compte</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -155,7 +209,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     justifyContent: 'center',
     alignItems: 'center',
-    flexDirection: 'row',
+    flexDirection: 'column',
   },
   innerContainer: {
     paddingVertical: Spacing.two,
@@ -166,9 +220,52 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: Spacing.two,
     maxWidth: MaxContentWidth,
+    width: '100%',
   },
   brandText: {
     marginRight: 'auto',
+  },
+  phoneScroll: {
+    flex: 1,
+  },
+  phoneTabs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingRight: Spacing.two,
+  },
+  burgerButton: {
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.three,
+    backgroundColor: '#E9EFE9',
+  },
+  burgerText: {
+    color: '#315B45',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  menuCard: {
+    alignSelf: 'flex-end',
+    marginTop: Spacing.two,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Spacing.three,
+    padding: Spacing.two,
+    minWidth: 200,
+    shadowColor: '#263D32',
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  menuItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: Spacing.two,
+  },
+  menuItemText: {
+    color: '#263D32',
+    fontSize: 16,
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.7,
@@ -178,11 +275,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
   },
-  surveyButtonView: {
+  focusedButtonView: {
     backgroundColor: '#315B45',
   },
-  surveyText: {
+  focusedText: {
     fontWeight: '800',
+    color: '#FFFFFF',
   },
   hiddenTabButton: {
     display: 'none',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import {
   didSurveyCloseToday,
   getParisWeek,
@@ -81,7 +81,7 @@ describe('isSurveyPeriodClosed', () => {
     expect(isSurveyPeriodClosed('2026-12-21', thursdayBeforeClose)).toBe(false);
 
     const thursdayAtClose = new Date('2026-12-17T13:00:00Z');
-    expect(isSurveyPeriodClosed('2026-12-14', thursdayAtClose)).toBe(true);
+    expect(isSurveyPeriodClosed('2026-12-14', thursdayAtClose)).toBe(false); // exception 2026-12-17, ouvert jusqu'au vendredi 10 h
 
     const friday = new Date('2026-12-18T12:00:00Z');
     expect(isSurveyPeriodClosed('2026-12-21', friday)).toBe(false);

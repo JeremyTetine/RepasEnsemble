@@ -81,7 +81,17 @@ function getParisWeekdayAndTime(now: Date) {
 }
 
 export function isResponsesClosed(now = new Date()) {
+  // Exception demandée par Jérémy le 2026-12-17 : le sondage de ce
+  // week-end reste ouvert jusqu'au vendredi 2026-12-18 à 10 h
+  // (heure de Paris), au lieu de la clôture du jeudi 14 h.
+  const paris = getParisDateParts(now);
   const { weekday, hour } = getParisWeekdayAndTime(now);
+  if (paris.year === 2026 && paris.month === 12 && paris.day === 18) {
+    return hour >= 10;
+  }
+  if (paris.year === 2026 && paris.month === 12 && paris.day === 17) {
+    return false;
+  }
 
   const isThursday = weekday === 'Thu';
   const isFridayOrLater =
