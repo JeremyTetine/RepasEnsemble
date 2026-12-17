@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import { ThemedText } from './themed-text';
+import { useCurrentMember } from '@/contexts/UserContext';
 import { ThemedView } from './themed-view';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -23,6 +24,8 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 // déclarés en déclencheurs masqués pour rester navigables par les
 // boutons du planning ; sans déclaration, router.push est inerte.
 export default function AppTabs() {
+  const { currentMember } = useCurrentMember();
+  const isAdmin = currentMember?.role === 'admin';
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
@@ -49,6 +52,16 @@ export default function AppTabs() {
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>Historique</TabButton>
           </TabTrigger>
+
+          {isAdmin ? (
+            <TabTrigger name="affaires" href={'/affaires' as never} asChild>
+              <TabButton>Mes affaires</TabButton>
+            </TabTrigger>
+          ) : (
+            <TabTrigger name="affaires" href={'/affaires' as never} asChild>
+              <HiddenTabButton>Mes affaires</HiddenTabButton>
+            </TabTrigger>
+          )}
 
           {/* Écrans masqués de la barre, mais navigables par les boutons */}
           <TabTrigger name="planning" href="/planning" asChild>
