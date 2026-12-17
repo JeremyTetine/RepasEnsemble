@@ -881,6 +881,12 @@ export default function TabLayout() {
               Bienvenue dans ton espace familial !
             </Text>
 
+            <Text style={styles.subtitle}>
+              Organise les repas de ta famille : chacun dit quand il est là, vous choisissez les menus ensemble, et la liste de courses se prépare toute seule.
+            </Text>
+            <Text style={styles.subtitle}>
+              Nouveau ici ? Crée ton compte, puis ta famille, et invite tes proches. Tu as reçu un lien d&apos;invitation ? Crée ton compte avec la même adresse e-mail, puis clique sur le lien.
+            </Text>
             <View style={styles.card}>
               <Text style={styles.heading}>
                 {authMode === 'login'
@@ -954,6 +960,11 @@ export default function TabLayout() {
                 )}
               </Pressable>
 
+              {authMode === 'signup' && (
+                <Text style={styles.subtitle}>
+                  Après la création de ton compte, tu recevras un e-mail de confirmation : clique sur le lien dedans pour activer ton compte. Pense à vérifier tes courriers indésirables (spams).
+                </Text>
+              )}
               <Pressable
                 style={styles.switchAuthButton}
                 onPress={() =>
