@@ -4,6 +4,7 @@ import {
   DefaultTheme,
   router,
   ThemeProvider,
+  usePathname,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Component, ReactNode, useEffect, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ import {
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import AideScreen from './aide';
 import {
   PasswordRecoveryContext,
   PasswordRecoveryState,
@@ -136,6 +138,7 @@ export default function TabLayout() {
     useState<FamilyMember | null>(null);
 
   const [email, setEmail] = useState('');
+  const pathname = usePathname();
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [authMode, setAuthMode] =
@@ -823,6 +826,8 @@ export default function TabLayout() {
               Chargement...
             </Text>
           </View>
+        ) : pathname === '/aide' ? (
+          <AideScreen />
         ) : currentMember ? (
           <AppErrorBoundary>
             <AppTabs />
