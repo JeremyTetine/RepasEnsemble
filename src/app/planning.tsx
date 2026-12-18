@@ -146,6 +146,7 @@ export default function PlanningScreen() {
 
   const [responses, setResponses] = useState<Record<string, Response>>({});
   const [menus, setMenus] = useState<Record<string, string>>({});
+  const [shareMessage, setShareMessage] = useState('');   async function shareMenu() {     const lines = ['Menus de la semaine du ' + formatDateKey(WEEK_KEY) + ' :', ''];     days.forEach((day, dayIndex) => {       meals.forEach(meal => {         const dish = (menus[dayIndex + '-' + meal.id] || '').trim();         if (dish) lines.push(day + ' ' + meal.label.toLowerCase() + ' : ' + dish);       });     });     if (lines.length === 2) { setShareMessage('Aucun menu rempli pour cette semaine.'); return; }     const text = lines.join('\\n');     try {       if (typeof navigator !== 'undefined' && navigator.share) { await navigator.share({ text }); }       else if (typeof navigator !== 'undefined' && navigator.clipboard) { await navigator.clipboard.writeText(text); setShareMessage('Menu copié, tu peux le coller où tu veux.'); }       else { setShareMessage('Partage non disponible sur cet appareil.'); }     } catch { setShareMessage(''); }   }
   const [members, setMembers] = useState<FamilyMemberRow[]>([]);
   const [memberLoadError, setMemberLoadError] = useState<string | null>(null);
   const [foodPreferences, setFoodPreferences] = useState<FoodPreferenceRow[]>([]);
@@ -1119,6 +1120,10 @@ export default function PlanningScreen() {
           );
         })}
       </View>
+      <Pressable style={styles.helpLink} onPress={shareMenu}>
+        <Text style={styles.helpLinkText}>Partager le menu de la semaine</Text>
+      </Pressable>
+      {shareMessage ? <Text style={styles.shareMessage}>{shareMessage}</Text> : null}
       <Pressable style={styles.helpLink} onPress={() => router.push('/aide' as never)}>
         <Text style={styles.helpLinkText}>Besoin d&apos;aide ? Voir le tutoriel</Text>
       </Pressable>
@@ -1638,5 +1643,6 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   helpLink: { alignItems: 'center', paddingVertical: 18 },
+  shareMessage: { textAlign: 'center', color: '#315B45', fontSize: 14, paddingBottom: 12 },
   helpLinkText: { color: '#315B45', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
 });
