@@ -1,4 +1,4 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -6,11 +6,29 @@ import { useCurrentMember } from '@/contexts/UserContext';
 import { signOutCurrentSession } from '@/lib/auth-session';
 import { showLogoutFeedback } from '@/lib/logout-feedback';
 import { supabase } from '@/lib/supabase';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function ProfileScreen() {
   const { currentMember, setCurrentMember } = useCurrentMember();
   const [signingOut, setSigningOut] = useState(false);
+  const [birthDate, setBirthDate] = useState('');
+  const [birthMessage, setBirthMessage] = useState('');
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      const { data } = await supabase.from('family_members').select('birth_date').eq('id', currentMember?.id || '').maybeSingle();
+      if (mounted && data?.birth_date) { const [y, m, d] = data.birth_date.split('-'); setBirthDate(d + '/' + m + '/' + y); }
+    }
+    if (currentMember?.id) void load();
+    return () => { mounted = false; };
+  }, [currentMember?.id]);
+  async function saveBirthDate() {
+    const match = birthDate.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!match) { setBirthMessage('Format attendu : jour/mois/année, par exemple 05/03/1998.'); return; }
+    const iso = match[3] + '-' + match[2] + '-' + match[1];
+    const { error } = await supabase.rpc('set_my_birth_date', { p_birth_date: iso });
+    setBirthMessage(error ? 'Enregistrement impossible, réessaie.' : 'Date de naissance enregistrée. Seule ta famille la verra, dans le calendrier.');
+  }
 
   async function deleteAccount() {
     Alert.alert(
@@ -113,6 +131,12 @@ export default function ProfileScreen() {
             {currentMember?.id || 'Non renseigné'}
           </Text>
         </View>
+          <Text style={styles.label}>Date de naissance (visible par ta famille)</Text>
+          <TextInput style={styles.input} value={birthDate} onChangeText={setBirthDate} placeholder='jj/mm/aaaa' placeholderTextColor='#9AA79D' keyboardType='numbers-and-punctuation' />
+          <Pressable style={styles.saveButton} onPress={() => void saveBirthDate()}>
+            <Text style={styles.saveText}>Enregistrer ma date de naissance</Text>
+          </Pressable>
+          {birthMessage ? <Text style={styles.birthMessage}>{birthMessage}</Text> : null}
 
         <Pressable
           style={styles.preferencesButton}
@@ -169,6 +193,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   identifier: { fontSize: 12 },
+  input: { borderWidth: 1, borderColor: '#D8E2D8', borderRadius: 10, padding: 12, marginTop: 6, fontSize: 16, color: '#263D32' },
+  saveButton: { backgroundColor: '#E9EFE9', padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 10 },
+  saveText: { color: '#315B45', fontWeight: '800' },
+  birthMessage: { color: '#315B45', marginTop: 8, fontSize: 14 },
   preferencesButton: {
     backgroundColor: '#315B45',
     padding: 16,

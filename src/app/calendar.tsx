@@ -63,6 +63,7 @@ type FamilyMemberOption = {
   id: string;
   name: string;
   role: 'admin' | 'member';
+  birth_date?: string | null;
 };
 
 type EventDraft = CalendarEventDraft;
@@ -196,7 +197,7 @@ export default function CalendarScreen() {
           .limit(100),
         supabase
           .from('family_members')
-          .select('id, name, role')
+          .select('id, name, role, birth_date')
           .eq('family_id', familyId)
           .order('name'),
       ]);
@@ -521,9 +522,22 @@ export default function CalendarScreen() {
     );
   }
 
+  function birthdaysFor(dateKey: string) {
+    const [, month, day] = dateKey.split('-');
+    const year = Number(dateKey.slice(0, 4));
+    return members.filter(m => m.birth_date && m.birth_date.slice(5) === month + '-' + day).map(m => ({ name: m.name, age: year - Number((m.birth_date || '').slice(0, 4)) }));
+  }
+
   function renderDayEvents(dateKey: string) {
     const dateEvents = eventsByDate.get(dateKey) || [];
-    if (!dateEvents.length) {
+    const birthdays = birthdaysFor(dateKey);
+    const birthdayCards = birthdays.map(b => (
+      <View key={b.name} style={[styles.eventCard, { borderLeftColor: '#C98A2B' }]}>
+        <Text style={styles.eventTitle}>🎂 Anniversaire de {b.name}</Text>
+        <Text style={styles.eventMeta}>{b.age} ans</Text>
+      </View>
+    ));
+    if (!dateEvents.length && !birthdays.length) {
       return (
         <View style={styles.emptyDay}>
           <Text style={styles.emptyDayText}>Aucun événement prévu ce jour.</Text>
@@ -537,7 +551,7 @@ export default function CalendarScreen() {
         </View>
       );
     }
-    return <View>{dateEvents.map(renderEventCard)}</View>;
+    return <View>{birthdayCards}{dateEvents.map(renderEventCard)}</View>;
   }
 
   if (!familyId) {
