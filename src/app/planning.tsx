@@ -196,9 +196,7 @@ export default function PlanningScreen() {
   }, []);
 
   function canGoNext() {
-    const nextStart = new Date(week.startDate);
-    nextStart.setUTCDate(nextStart.getUTCDate() + 7);
-    return nextStart <= new Date();
+    return true;
   }
 
   function updateResponseDraft(
