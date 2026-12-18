@@ -1119,6 +1119,9 @@ export default function PlanningScreen() {
           );
         })}
       </View>
+      <Pressable style={styles.helpLink} onPress={() => router.push('/aide' as never)}>
+        <Text style={styles.helpLinkText}>Besoin d&apos;aide ? Voir le tutoriel</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -1634,4 +1637,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 5,
   },
+  helpLink: { alignItems: 'center', paddingVertical: 18 },
+  helpLinkText: { color: '#315B45', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
 });
