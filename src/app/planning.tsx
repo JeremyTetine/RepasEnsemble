@@ -147,6 +147,25 @@ export default function PlanningScreen() {
   const [responses, setResponses] = useState<Record<string, Response>>({});
   const [menus, setMenus] = useState<Record<string, string>>({});
   const [shareMessage, setShareMessage] = useState('');   async function shareMenu() {     const lines = ['Menus de la semaine du ' + formatDateKey(WEEK_KEY) + ' :', ''];     days.forEach((day, dayIndex) => {       meals.forEach(meal => {         const dish = (menus[dayIndex + '-' + meal.id] || '').trim();         if (dish) lines.push(day + ' ' + meal.label.toLowerCase() + ' : ' + dish);       });     });     if (lines.length === 2) { setShareMessage('Aucun menu rempli pour cette semaine.'); return; }     const text = lines.join('\\n');     try {       if (typeof navigator !== 'undefined' && navigator.share) { await navigator.share({ text }); }       else if (typeof navigator !== 'undefined' && navigator.clipboard) { await navigator.clipboard.writeText(text); setShareMessage('Menu copié, tu peux le coller où tu veux.'); }       else { setShareMessage('Partage non disponible sur cet appareil.'); }     } catch { setShareMessage(''); }   }
+  function printWeek() {
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let rows = '';
+    days.forEach((day, dayIndex) => {
+      meals.forEach(meal => {
+        const dish = (menus[dayIndex + 
+'-'
+ + meal.id] || 
+''
+).trim();
+        const present = members.filter(m => { const r = responses[dayIndex + '-' + meal.id + '-' + m.id]; return r && r.status === 'present'; }).map(m => { const r = responses[dayIndex + '-' + meal.id + '-' + m.id]; return m.name + (r && r.guests > 0 ? ' +' + r.guests : ''); });
+        rows += '<tr><td>' + day + ' ' + formatDayDate(WEEK_KEY, dayIndex) + '</td><td>' + meal.label + '</td><td>' + esc(dish || '—') + '</td><td>' + esc(present.join(', ') || '—') + '</td></tr>';
+      });
+    });
+    const html = '<html><head><title>Menus de la semaine</title><style>body{font-family:sans-serif;padding:24px;color:#263D32}h1{color:#315B45;font-size:22px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #D8E2D8;padding:8px;text-align:left;font-size:14px}th{background:#E9EFE9}</style></head><body><h1>Menus de la semaine du ' + formatDateKey(WEEK_KEY) + '</h1><table><tr><th>Jour</th><th>Repas</th><th>Menu</th><th>Présents</th></tr>' + rows + '</table></body></html>';
+    const w = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    if (!w) { setShareMessage('Autorise les fenêtres pop-up pour imprimer.'); return; }
+    w.document.write(html); w.document.close(); w.focus(); w.print();
+  }
   const [members, setMembers] = useState<FamilyMemberRow[]>([]);
   const [memberLoadError, setMemberLoadError] = useState<string | null>(null);
   const [foodPreferences, setFoodPreferences] = useState<FoodPreferenceRow[]>([]);
@@ -1122,6 +1141,9 @@ export default function PlanningScreen() {
       </View>
       <Pressable style={styles.helpLink} onPress={shareMenu}>
         <Text style={styles.helpLinkText}>Partager le menu de la semaine</Text>
+      </Pressable>
+      <Pressable style={styles.helpLink} onPress={printWeek}>
+        <Text style={styles.helpLinkText}>Imprimer la semaine (PDF)</Text>
       </Pressable>
       {shareMessage ? <Text style={styles.shareMessage}>{shareMessage}</Text> : null}
       <Pressable style={styles.helpLink} onPress={() => router.push('/aide' as never)}>
