@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 const SECTIONS = [
   {
     title: '1. Crée ton compte',
-    body: 'Sur la page d’accueil, clique sur « Inscris-toi », puis indique ton prénom, ton adresse e-mail et un mot de passe. Tu recevras un e-mail de confirmation : clique sur le lien dedans pour activer ton compte. Si tu ne le vois pas, vérifie tes courriers indésirables (spams).',
+    body: 'Sur la page d’accueil, clique sur « Inscris-toi », puis indique ton prénom, ton adresse e-mail et un mot de passe. Connecte-toi ensuite avec ton adresse e-mail et ton mot de passe.',
   },
   {
     title: '2. Crée ta famille, ou rejoins celle d’un proche',
