@@ -16,11 +16,15 @@ const SECTIONS = [
     body: 'Depuis l’écran Invitations, envoie une invitation par e-mail, ou partage le lien copiable et le QR code. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
   },
   {
-    title: '4. Réponds au sondage chaque semaine',
+    title: '4. Mets le site sur ton écran d’accueil',
+    body: 'Sur Android avec Chrome : menu ⋮ puis « Installer l’application ». Sur iPhone avec Safari : bouton Partager puis « Sur l’écran d’accueil ». Sur PC avec Edge : menu ⋯, Applications, « Installer ce site comme une application ». Tu auras une icône Repas Ensemble, comme une vraie appli.',
+  },
+  {
+    title: '5. Réponds au sondage chaque semaine',
     body: 'Dans l’onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent, absent ou incertain. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Avec la flèche en haut, tu peux aussi répondre à l’avance pour les semaines suivantes.',
   },
   {
-    title: '5. Menus et courses',
+    title: '6. Menus et courses',
     body: 'Choisissez les menus ensemble dans le planning, retrouvez vos recettes dans l’onglet Recettes, et la liste de courses se prépare dans l’onglet Courses. Le Stock suit ce qu’il reste à la maison, le Calendrier vos événements, et l’Historique vos semaines passées.',
   },
 ];
