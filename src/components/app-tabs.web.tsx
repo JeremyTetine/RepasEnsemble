@@ -65,7 +65,7 @@ export default function AppTabs() {
             <TabButton>Historique</TabButton>
           </TabTrigger>
           <TabTrigger name="aide" href={'/aide' as never} asChild>
-            <TabButton>Aide</TabButton>
+            <HiddenTabButton>Aide</HiddenTabButton>
           </TabTrigger>
           {/* Écrans masqués de la barre, mais navigables par les boutons */}
           <TabTrigger name="planning" href="/planning" asChild>
@@ -142,9 +142,9 @@ export function CustomTabList(props: TabListProps) {
   const isPhone = width < 700;
   const [menuOpen, setMenuOpen] = useState(false);
 
-  function goTo(path: '/explore' | '/profile') {
+  function goTo(path: '/explore' | '/profile' | '/aide') {
     setMenuOpen(false);
-    router.push(path);
+    router.push(path as never);
   }
 
   return (
@@ -185,6 +185,7 @@ export function CustomTabList(props: TabListProps) {
           <Pressable style={styles.menuItem} onPress={() => goTo('/profile')}>
             <Text style={styles.menuItemText}>Mon compte</Text>
           </Pressable>
+          <Pressable style={styles.menuItem} onPress={() => goTo('/aide')}>             <Text style={styles.menuItemText}>Aide</Text>           </Pressable>
         </View>
       ) : null}
     </View>

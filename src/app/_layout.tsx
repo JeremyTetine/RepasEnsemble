@@ -826,7 +826,7 @@ export default function TabLayout() {
               Chargement...
             </Text>
           </View>
-        ) : pathname === '/aide' ? (
+        ) : pathname === '/aide' && !currentMember ? (
           <AideScreen />
         ) : currentMember ? (
           <AppErrorBoundary>
