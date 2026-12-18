@@ -982,6 +982,15 @@ export default function TabLayout() {
                 </Text>
               </Pressable>
 
+              <Pressable
+                style={styles.switchAuthButton}
+                onPress={() => router.push('/aide' as never)}
+              >
+                <Text style={styles.switchAuthText}>
+                  Découvrir le tutoriel
+                </Text>
+              </Pressable>
+
               {authMode === 'login' && (
                 <Pressable
                   style={styles.switchAuthButton}

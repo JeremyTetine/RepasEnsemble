@@ -64,6 +64,9 @@ export default function AppTabs() {
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>Historique</TabButton>
           </TabTrigger>
+          <TabTrigger name="aide" href={'/aide' as never} asChild>
+            <TabButton>Aide</TabButton>
+          </TabTrigger>
           {/* Écrans masqués de la barre, mais navigables par les boutons */}
           <TabTrigger name="planning" href="/planning" asChild>
             <HiddenTabButton>Planning</HiddenTabButton>
