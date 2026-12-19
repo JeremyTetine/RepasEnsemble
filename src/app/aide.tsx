@@ -39,6 +39,10 @@ const SECTIONS = [
     title: '9. La carte mentale du site',
     body: 'Clique sur « 🍽️ Repas Ensemble » à gauche de la barre d’onglets : le logo s’affiche en grand, avec une carte mentale qui résume le site, ses partenaires et ses remerciements.',
   },
+  {
+    title: '10. Les fonctions cachées, pour les curieux',
+    body: '🤫 Le dimanche soir après 18 h, un message secret apparaît sous le sondage. 🌙 Sur la carte mentale, clique 2 fois sur « Retour au sondage » pour le mode nuit étoilé, clique sur le logo central pour le mot de la famille, et découvre en bas le compteur de repas ensemble et les badges de ta famille. 👨‍🍳 Dans Recettes, tape « surprise » dans la recherche pour la recette du chef.',
+  },
 ];
 
 export default function AideScreen() {
