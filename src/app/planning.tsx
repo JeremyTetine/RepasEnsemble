@@ -1146,14 +1146,47 @@ export default function PlanningScreen() {
         <Text style={styles.helpLinkText}>Imprimer la semaine (PDF)</Text>
       </Pressable>
       {shareMessage ? <Text style={styles.shareMessage}>{shareMessage}</Text> : null}
-      <Pressable style={styles.helpLink} onPress={() => router.push('/aide' as never)}>
+<Pressable style={styles.helpLink} onPress={() => router.push('/aide' as never)}>
         <Text style={styles.helpLinkText}>Besoin d&apos;aide ? Voir le tutoriel</Text>
       </Pressable>
+      <MessageSecretDimanche />
     </ScrollView>
   );
 }
 
+const MESSAGES_SECRET = [
+  '🤫 Tu as trouvé le message secret du dimanche. Bonne semaine à toute la famille !',
+  '🍲 Secret du dimanche : le meilleur plat, c’est celui qu’on partage.',
+  '🌙 Dimanche soir, on range les assiettes et on prépare la semaine ensemble.',
+  '❤️ Merci d’avoir répondu au sondage, la famille compte sur toi.',
+  '🥖 Astuce secrète : pense à répondre pour la semaine prochaine dès lundi.',
+  '🎉 Semaine terminée, place aux bons repas de la semaine qui vient.',
+];
+
+function MessageSecretDimanche() {
+  const [visible, setVisible] = useState(false);
+  const maintenant = new Date();
+  const dimancheSoir = maintenant.getDay() === 0 && maintenant.getHours() >= 18;
+  if (!dimancheSoir) return null;
+  const semaine = Math.floor(maintenant.getTime() / (7 * 24 * 60 * 60 * 1000));
+  const message = MESSAGES_SECRET[semaine % MESSAGES_SECRET.length];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Message secret du dimanche"
+      onPress={() => setVisible(true)}
+      style={styles.secretBox}
+    >
+      <Text style={styles.secretText}>
+        {visible ? message : '🤫 Un secret du dimanche… touche pour le découvrir'}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  secretBox: { backgroundColor: '#FDE3E1', borderColor: '#D64541', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginTop: 14, alignItems: 'center' },
+  secretText: { color: '#8A2F2C', fontSize: 14, textAlign: 'center' },
   container: {
     flex: 1,
     backgroundColor: '#FFF9F2',
