@@ -147,6 +147,7 @@ export default function TabLayout() {
   const [familyName, setFamilyName] = useState('');
   const [inviteLink, setInviteLink] = useState('');
   const [inviteFamilyName, setInviteFamilyName] = useState<string | null>(null);
+  const [inviterName, setInviterName] = useState<string | null>(null);
   const [inviteMessage, setInviteMessage] = useState('');
   const [joiningFamily, setJoiningFamily] = useState(false);
   const [creatingFamily, setCreatingFamily] = useState(false);
@@ -723,9 +724,11 @@ export default function TabLayout() {
   async function checkInviteLink() {
     const token = extractInviteToken(inviteLink);
     if (!token) { setInviteFamilyName(null); setInviteMessage('Colle le lien d’invitation reçu.'); return; }
-    const { data, error } = await supabase.rpc('get_invitation_family_name', { p_token: token });
-    if (error || !data) { setInviteFamilyName(null); setInviteMessage('Ce lien n’est plus valable. Demande un nouveau lien à ta famille.'); return; }
-    setInviteFamilyName(data as string);
+    const { data, error } = await supabase.rpc('get_invitation_details', { p_token: token });
+    const details = Array.isArray(data) ? data[0] : null;
+    if (error || !details?.family_name) { setInviteFamilyName(null); setInviteMessage('Ce lien n’est plus valable. Demande un nouveau lien à ta famille.'); return; }
+    setInviteFamilyName(details.family_name);
+    setInviterName(details.inviter_name || null);
     setInviteMessage('');
   }
 
@@ -916,6 +919,7 @@ export default function TabLayout() {
               <Pressable style={styles.loginButton} onPress={() => void checkInviteLink()}>
                 <Text style={styles.loginButtonText}>Vérifier le lien</Text>
               </Pressable>
+              {inviteFamilyName && inviterName ? <Text style={styles.subtitle}>{inviterName} t’invite à rejoindre la famille {inviteFamilyName}.</Text> : null}
               {inviteFamilyName ? (
                 <Pressable style={[styles.loginButton, joiningFamily && styles.disabledButton]} onPress={() => void joinFamily()} disabled={joiningFamily}>
                   {joiningFamily ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.loginButtonText}>Rejoindre la famille {inviteFamilyName}</Text>}
