@@ -195,6 +195,7 @@ export default function CarteScreen() {
   const isPhone = width < 700;
   const [logoAnim] = useState(() => new Animated.Value(0));
   const [nuit, setNuit] = useState(false);
+  const [motVisible, setMotVisible] = useState(false);
   const [retourTaps, setRetourTaps] = useState<{ count: number; last: number }>({ count: 0, last: 0 });
   const [brancheAnims] = useState(() =>
     BRANCHES.map(() => new Animated.Value(0))
@@ -252,13 +253,32 @@ function onRetourPress() {
     ],
   };
 
-  const logo = (
+const logo = (
     <Animated.View style={[styles.logoCard, logoStyle]}>
-      <Text style={styles.logoEmoji}>🍽️</Text>
-      <Text style={styles.logoTitle}>Repas Ensemble</Text>
-      <Text style={styles.logoSubtitle}>
-        Organise les repas de ta famille, simplement.
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Mot de la famille"
+        onPress={() => setMotVisible(valeur => !valeur)}
+        style={styles.logoPressable}
+      >
+        <Text style={styles.logoEmoji}>🍽️</Text>
+        <Text style={styles.logoTitle}>Repas Ensemble</Text>
+        <Text style={styles.logoSubtitle}>
+          Organise les repas de ta famille, simplement.
+        </Text>
+        {motVisible ? (
+          <Text style={styles.motFamille}>
+            🍽️ Bienvenue dans le coin secret du site ! Ici, pas de sondage,
+            pas de courses, juste un merci géant à toute la famille : à ceux
+            qui répondent à temps, à ceux qui répondent en retard, à ceux qui
+            disent « je sais pas, comme vous voulez » et qui finissent par
+            manger deux parts. Repas Ensemble existe grâce à vous, vos
+            appétits, vos idées de menus et vos « on mange quoi ce soir ? ».
+            Continuez comme ça, je m’occupe du site, vous vous occupez de
+            venir manger. — Jérémy, chef de la carte mentale
+          </Text>
+        ) : null}
+      </Pressable>
     </Animated.View>
   );
 
@@ -339,6 +359,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF9F2' },
   containerNuit: { backgroundColor: '#10182E' },
   etoiles: { fontSize: 22, textAlign: 'center', marginBottom: 8 },
+  logoPressable: { alignItems: 'center' },
+  motFamille: { color: '#5C4632', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 12 },
   compteurBox: { backgroundColor: '#DFF2E4', borderColor: '#2E7D5B', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 12, marginTop: 14, alignItems: 'center' },
   compteurText: { color: '#245C44', fontSize: 14, textAlign: 'center' },
   content: { padding: 12, paddingTop: 92, paddingBottom: 20, alignItems: 'center' },
