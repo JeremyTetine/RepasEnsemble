@@ -27,6 +27,10 @@ const SECTIONS = [
     title: '6. Menus et courses',
     body: 'Choisissez les menus ensemble dans le planning, retrouvez vos recettes dans l’onglet Recettes, et la liste de courses se prépare dans l’onglet Courses. Le Stock suit ce qu’il reste à la maison, le Calendrier vos événements, et l’Historique vos semaines passées.',
   },
+  {
+    title: '7. Retrouve tes semaines dans l’Historique',
+    body: 'Dans l’onglet Historique, chaque semaine s’affiche en tableau, avec la date précise de chaque jour, les plats et qui mange, pour prévoir les proportions. Les semaines à venir apparaissent dès que quelqu’un y répond au sondage. Clique sur le titre d’une semaine pour déplier ou replier son tableau.',
+  },
 ];
 
 export default function AideScreen() {
