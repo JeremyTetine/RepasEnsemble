@@ -23,13 +23,21 @@ const SECTIONS = [
     title: '5. Réponds au sondage chaque semaine',
     body: 'Dans l’onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent, absent ou incertain. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Avec la flèche en haut, tu peux aussi répondre à l’avance pour les semaines suivantes.',
   },
-  {
-    title: '6. Menus et courses',
-    body: 'Choisissez les menus ensemble dans le planning, retrouvez vos recettes dans l’onglet Recettes, et la liste de courses se prépare dans l’onglet Courses. Le Stock suit ce qu’il reste à la maison, le Calendrier vos événements, et l’Historique vos semaines passées.',
+{
+    title: '6. Les onglets de la barre',
+    body: '🍽️ Sondage : dis qui mange, déjeuner et dîner, du lundi au dimanche. 👨‍👩‍👧‍👦 Famille : les membres et leurs préférences, allergies et restrictions. 📅 Calendrier : les événements de la famille et les anniversaires. 📖 Recettes : le carnet de recettes, avec celles que tu peux faire avec le stock. 🛒 Courses : la liste de courses de la semaine. 📦 Stock : ce qu’il reste à la maison, frigo, cellier et congélateur. 🗂️ Historique : les semaines passées et à venir en tableaux.',
   },
   {
-    title: '7. Retrouve tes semaines dans l’Historique',
+    title: '7. Le menu sur téléphone',
+    body: 'Sur téléphone, le bouton ☰ en haut à droite ouvre le menu : Famille, Mon compte et Aide. Mon compte sert à changer ton prénom, ton mot de passe et ta date d’anniversaire. Sur PC, Famille est directement dans la barre, et l’aide se trouve sous le dimanche du sondage.',
+  },
+  {
+    title: '8. Retrouve tes semaines dans l’Historique',
     body: 'Dans l’onglet Historique, chaque semaine s’affiche en tableau, avec la date précise de chaque jour, les plats et qui mange, pour prévoir les proportions. Les semaines à venir apparaissent dès que quelqu’un y répond au sondage. Clique sur le titre d’une semaine pour déplier ou replier son tableau.',
+  },
+  {
+    title: '9. La carte mentale du site',
+    body: 'Clique sur « 🍽️ Repas Ensemble » à gauche de la barre d’onglets : le logo s’affiche en grand, avec une carte mentale qui résume le site, ses partenaires et ses remerciements.',
   },
 ];
 

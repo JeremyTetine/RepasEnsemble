@@ -67,6 +67,9 @@ export default function AppTabs() {
           <TabTrigger name="aide" href={'/aide' as never} asChild>
             <HiddenTabButton>Aide</HiddenTabButton>
           </TabTrigger>
+          <TabTrigger name="carte" href={'/carte' as never} asChild>
+            <HiddenTabButton>Carte</HiddenTabButton>
+          </TabTrigger>
           {/* Écrans masqués de la barre, mais navigables par les boutons */}
           <TabTrigger name="planning" href="/planning" asChild>
             <HiddenTabButton>Planning</HiddenTabButton>
@@ -150,9 +153,9 @@ export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          Repas Ensemble
-        </ThemedText>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voir la carte mentale du site" onPress={() => router.push('/carte' as never)} style={styles.brandText}>
+          <ThemedText type="smallBold">🍽️ Repas Ensemble</ThemedText>
+        </Pressable>
 
         {isPhone ? (
           <>
