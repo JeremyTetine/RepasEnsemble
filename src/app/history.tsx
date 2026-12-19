@@ -55,6 +55,14 @@ export default function HistoryScreen() {
   const [upcoming, setUpcoming] = useState<UpcomingWeek[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [openWeeks, setOpenWeeks] = useState<Record<string, boolean>>({});
+  const isWeekOpen = (weekStart: string) =>
+    openWeeks[weekStart] ?? weekStart === currentWeekStart;
+  const toggleWeek = (weekStart: string) =>
+    setOpenWeeks(previous => ({
+      ...previous,
+      [weekStart]: !(previous[weekStart] ?? weekStart === currentWeekStart),
+    }));
 
   const currentWeekStart = getParisWeek(new Date()).startKey;
 
@@ -63,7 +71,6 @@ export default function HistoryScreen() {
     setLoading(true);
     try {
       const nextWeekStart = addDaysKey(currentWeekStart, 7);
-      const afterNextWeekStart = addDaysKey(currentWeekStart, 14);
       const [responsesResult, menusResult, upcomingResponses, upcomingMenus, membersResult] =
         await Promise.all([
           supabase
@@ -85,13 +92,15 @@ export default function HistoryScreen() {
             .select('member_id, week_start, day_index, meal_id, status, guests')
             .eq('family_id', familyId)
             .gte('week_start', currentWeekStart)
-            .lt('week_start', afterNextWeekStart),
+            .order('week_start', { ascending: true })
+            .limit(1000),
           supabase
             .from('weekly_menus')
             .select('week_start, day_index, meal_id, dish')
             .eq('family_id', familyId)
             .gte('week_start', currentWeekStart)
-            .lt('week_start', afterNextWeekStart),
+            .order('week_start', { ascending: true })
+            .limit(1000),
           supabase
             .from('family_members')
             .select('id, name')
@@ -137,10 +146,26 @@ export default function HistoryScreen() {
         }
         return { weekStart, label, meals };
       };
-      setUpcoming([
-        buildUpcoming(currentWeekStart, 'Cette semaine'),
-        buildUpcoming(nextWeekStart, 'Semaine prochaine'),
-      ]);
+      const upcomingStarts = Array.from(
+        new Set([
+          currentWeekStart,
+          nextWeekStart,
+          ...(upcomingResponses.data || []).map(response => response.week_start),
+          ...(upcomingMenus.data || []).map(menu => menu.week_start),
+        ])
+      ).sort();
+      setUpcoming(
+        upcomingStarts.map(weekStart =>
+          buildUpcoming(
+            weekStart,
+            weekStart === currentWeekStart
+              ? 'Cette semaine'
+              : weekStart === nextWeekStart
+                ? 'Semaine prochaine'
+                : 'Semaine à venir'
+          )
+        )
+      );
     } catch {
       setError("Impossible de charger l'historique des repas. Réessaie dans un instant.");
     } finally {
@@ -175,14 +200,16 @@ export default function HistoryScreen() {
 
         {upcoming.map(week => (
           <View key={week.weekStart} style={styles.weekCard}>
+            <Pressable accessibilityRole="button" onPress={() => toggleWeek(week.weekStart)}>
             <Text style={styles.weekTitle}>
-              {week.label} ·{' '}
+              {isWeekOpen(week.weekStart) ? '▾ ' : '▸ '}{week.label} ·{' '}
               {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
             </Text>
             <Text style={styles.weekMeta}>
               Qui mange, pour prévoir les proportions
             </Text>
-            <View style={styles.table}>
+            </Pressable>
+            <View style={[styles.table, !isWeekOpen(week.weekStart) && { display: 'none' }]}>
               <View style={[styles.tableRow, styles.tableHeaderRow]}>
                 <Text style={[styles.dayCell, styles.headerCell]}>Jour</Text>
                 {MEAL_COLUMNS.map(column => (
@@ -252,8 +279,9 @@ export default function HistoryScreen() {
         ) : (
           weeks.map(week => (
             <View key={week.weekStart} style={styles.weekCard}>
+              <Pressable accessibilityRole="button" onPress={() => toggleWeek(week.weekStart)}>
               <Text style={styles.weekTitle}>
-                {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
+                {isWeekOpen(week.weekStart) ? '▾ ' : '▸ '}{formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
               </Text>
               <Text style={styles.weekMeta}>
                 {week.plannedMeals}{' '}
@@ -261,7 +289,8 @@ export default function HistoryScreen() {
                 {week.totalPeople}{' '}
                 {plural(week.totalPeople, 'présence confirmée', 'présences confirmées')}
               </Text>
-              <View style={styles.table}>
+              </Pressable>
+              <View style={[styles.table, !isWeekOpen(week.weekStart) && { display: 'none' }]}>
                 <View style={[styles.tableRow, styles.tableHeaderRow]}>
                   <Text style={[styles.dayCell, styles.headerCell]}>Jour</Text>
                   {MEAL_COLUMNS.map(column => (
