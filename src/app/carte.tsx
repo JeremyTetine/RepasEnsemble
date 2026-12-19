@@ -16,6 +16,7 @@ type Branche = {
   texte: string;
   couleur: string;
   fond: string;
+  fleche: string;
   cases?: string[];
 };
 
@@ -25,36 +26,42 @@ const BRANCHES: Branche[] = [
     texte: 'Qui vient manger, semaine du lundi au dimanche, réponses clôturées le jeudi à 14 h.',
     couleur: '#2E7D5B',
     fond: '#DFF2E4',
+    fleche: '↖',
   },
   {
     titre: '🛒 Menus et courses',
     texte: 'Les menus choisis ensemble, la liste de courses préparée toute seule.',
     couleur: '#D64541',
     fond: '#FDE3E1',
+    fleche: '↗',
   },
   {
     titre: '📖 Recettes et stock',
     texte: 'Le carnet de recettes de la famille et ce qu’il reste à la maison.',
     couleur: '#C47F2A',
     fond: '#FFF3E4',
+    fleche: '←',
   },
   {
     titre: '👨‍👩‍👧‍👦 La famille',
     texte: 'Invitations par lien, anniversaires et calendrier des événements.',
     couleur: '#3A7BD5',
     fond: '#DCEBFA',
+    fleche: '→',
   },
   {
     titre: '🗂️ L’historique',
     texte: 'Semaines passées et à venir en tableaux, avec les dates, pour prévoir les proportions.',
     couleur: '#2E7D5B',
     fond: '#EAF7EE',
+    fleche: '↙',
   },
   {
     titre: '🤝 Nos partenaires',
     texte: 'Ils arrivent bientôt, les cases sont déjà prêtes.',
     couleur: '#3A7BD5',
     fond: '#DCEBFA',
+    fleche: '↘',
     cases: ['Partenaire 1 · bientôt', 'Partenaire 2 · bientôt'],
   },
   {
@@ -62,6 +69,7 @@ const BRANCHES: Branche[] = [
     texte: 'Merci à celles et ceux qui ont participé à la construction du site.',
     couleur: '#D64541',
     fond: '#FDE3E1',
+    fleche: '↓',
     cases: [
       '🤖 IA et développement : ChatGPT, Cline, CodeGPT, Copilot, Muse',
       '🛠️ Technologies : Supabase, GitHub',
@@ -70,6 +78,63 @@ const BRANCHES: Branche[] = [
     ],
   },
 ];
+
+function CarteBranche({
+  branche,
+  anim,
+  cote,
+}: {
+  branche: Branche;
+  anim: Animated.Value;
+  cote: 'gauche' | 'droite' | 'centre';
+}) {
+  const style = {
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [24, 0],
+        }),
+      },
+      {
+        scale: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.92, 1],
+        }),
+      },
+    ],
+  };
+  return (
+    <Animated.View
+      style={[
+        styles.branche,
+        { backgroundColor: branche.fond, borderColor: branche.couleur },
+        style,
+      ]}
+    >
+      <Text
+        style={[
+          styles.fleche,
+          { color: branche.couleur },
+          cote === 'gauche' && styles.flecheDroite,
+          cote === 'droite' && styles.flecheGauche,
+        ]}
+      >
+        {cote === 'centre' ? '↓' : branche.fleche}
+      </Text>
+      <Text style={[styles.brancheTitre, { color: branche.couleur }]}>
+        {branche.titre}
+      </Text>
+      <Text style={styles.brancheTexte}>{branche.texte}</Text>
+      {branche.cases?.map(caseTexte => (
+        <View key={caseTexte} style={styles.caseVide}>
+          <Text style={styles.caseTexte}>{caseTexte}</Text>
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
 
 export default function CarteScreen() {
   const { width } = useWindowDimensions();
@@ -83,15 +148,15 @@ export default function CarteScreen() {
     Animated.sequence([
       Animated.timing(logoAnim, {
         toValue: 1,
-        duration: 700,
+        duration: 900,
         useNativeDriver: true,
       }),
       Animated.stagger(
-        180,
+        450,
         brancheAnims.map(anim =>
           Animated.timing(anim, {
             toValue: 1,
-            duration: 500,
+            duration: 650,
             useNativeDriver: true,
           })
         )
@@ -111,60 +176,67 @@ export default function CarteScreen() {
     ],
   };
 
+  const logo = (
+    <Animated.View style={[styles.logoCard, logoStyle]}>
+      <Text style={styles.logoEmoji}>🍽️</Text>
+      <Text style={styles.logoTitle}>Repas Ensemble</Text>
+      <Text style={styles.logoSubtitle}>
+        Organise les repas de ta famille, simplement.
+      </Text>
+    </Animated.View>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Animated.View style={[styles.logoCard, logoStyle]}>
-          <Text style={styles.logoEmoji}>🍽️</Text>
-          <Text style={styles.logoTitle}>Repas Ensemble</Text>
-          <Text style={styles.logoSubtitle}>
-            Organise les repas de ta famille, simplement.
-          </Text>
-        </Animated.View>
-
-        <View style={[styles.branches, !isPhone && styles.branchesPc]}>
-          {BRANCHES.map((branche, index) => {
-            const anim = brancheAnims[index];
-            const style = {
-              opacity: anim,
-              transform: [
-                {
-                  translateY: anim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [24, 0],
-                  }),
-                },
-                {
-                  scale: anim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.92, 1],
-                  }),
-                },
-              ],
-            };
-            return (
-              <Animated.View
-                key={branche.titre}
-                style={[
-                  styles.branche,
-                  !isPhone && styles.branchePc,
-                  { backgroundColor: branche.fond, borderColor: branche.couleur },
-                  style,
-                ]}
-              >
-                <Text style={[styles.brancheTitre, { color: branche.couleur }]}>
-                  {branche.titre}
-                </Text>
-                <Text style={styles.brancheTexte}>{branche.texte}</Text>
-                {branche.cases?.map(caseTexte => (
-                  <View key={caseTexte} style={styles.caseVide}>
-                    <Text style={styles.caseTexte}>{caseTexte}</Text>
-                  </View>
+        {isPhone ? (
+          <>
+            {logo}
+            <View style={styles.branches}>
+              {BRANCHES.map((branche, index) => (
+                <CarteBranche
+                  key={branche.titre}
+                  branche={branche}
+                  anim={brancheAnims[index]}
+                  cote="centre"
+                />
+              ))}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.cartePc}>
+              <View style={styles.colonne}>
+                {[0, 2, 4].map(index => (
+                  <CarteBranche
+                    key={BRANCHES[index].titre}
+                    branche={BRANCHES[index]}
+                    anim={brancheAnims[index]}
+                    cote="gauche"
+                  />
                 ))}
-              </Animated.View>
-            );
-          })}
-        </View>
+              </View>
+              <View style={styles.centre}>{logo}</View>
+              <View style={styles.colonne}>
+                {[1, 3, 5].map(index => (
+                  <CarteBranche
+                    key={BRANCHES[index].titre}
+                    branche={BRANCHES[index]}
+                    anim={brancheAnims[index]}
+                    cote="droite"
+                  />
+                ))}
+              </View>
+            </View>
+            <View style={styles.brancheBas}>
+              <CarteBranche
+                branche={BRANCHES[6]}
+                anim={brancheAnims[6]}
+                cote="centre"
+              />
+            </View>
+          </>
+        )}
 
         <Pressable
           accessibilityRole="button"
@@ -198,25 +270,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 24,
     marginBottom: 28,
-    maxWidth: 520,
+    maxWidth: 420,
     width: '100%',
   },
   logoEmoji: { fontSize: 72, marginBottom: 8 },
   logoTitle: { color: '#2E7D5B', fontSize: 34, fontWeight: '800', textAlign: 'center' },
   logoSubtitle: { color: '#4A6B5A', fontSize: 16, textAlign: 'center', marginTop: 6 },
-  branches: { width: '100%', maxWidth: 520, gap: 14 },
-  branchesPc: {
-    maxWidth: 980,
+  cartePc: {
+    width: '100%',
+    maxWidth: 1180,
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 18,
   },
+  colonne: { flex: 1, maxWidth: 340, gap: 16 },
+  centre: { flexShrink: 1, alignItems: 'center', justifyContent: 'center' },
+  brancheBas: { width: '100%', maxWidth: 560, marginTop: 18 },
+  branches: { width: '100%', maxWidth: 520, gap: 14 },
   branche: {
     borderWidth: 2,
     borderRadius: 20,
     padding: 18,
+    position: 'relative',
   },
-  branchePc: { width: '31%', minWidth: 260 },
+  fleche: {
+    fontSize: 30,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  flecheDroite: { textAlign: 'right' },
+  flecheGauche: { textAlign: 'left' },
   brancheTitre: { fontSize: 19, fontWeight: '800', marginBottom: 6 },
   brancheTexte: { color: '#24352B', fontSize: 15, lineHeight: 22 },
   caseVide: {
