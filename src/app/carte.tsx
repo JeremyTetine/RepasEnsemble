@@ -190,6 +190,75 @@ function CompteurRepas() {
   );
 }
 
+function BadgesFamille() {
+  const { currentMember } = useCurrentMember();
+  const familyId = currentMember?.familyId;
+  const [badges, setBadges] = useState<{ titre: string; debloque: boolean }[] | null>(null);
+
+  useEffect(() => {
+    if (!familyId) return;
+    let annule = false;
+    async function charger() {
+      const semaineActuelle = getParisWeek(new Date()).startKey;
+      const [reponses, recettes, membres] = await Promise.all([
+        supabase
+          .from('meal_responses')
+          .select('week_start, day_index, meal_id, status')
+          .eq('family_id', familyId)
+          .lt('week_start', semaineActuelle)
+          .limit(5000),
+        supabase
+          .from('family_recipes')
+          .select('id')
+          .eq('family_id', familyId)
+          .limit(500),
+        supabase
+          .from('family_members')
+          .select('id, birth_date')
+          .eq('family_id', familyId)
+          .limit(100),
+      ]);
+      if (annule) return;
+      const repas = new Set<string>();
+      for (const ligne of reponses.data || []) {
+        if (ligne.status === 'present') {
+          repas.add(`${ligne.week_start}-${ligne.day_index}-${ligne.meal_id}`);
+        }
+      }
+      const nbRecettes = (recettes.data || []).length;
+      const nbMembres = (membres.data || []).length;
+      const anniversaire = (membres.data || []).some(membre => membre.birth_date);
+      setBadges([
+        { titre: '🏅 Première famille', debloque: true },
+        { titre: '🍽️ Premier repas ensemble', debloque: repas.size >= 1 },
+        { titre: '🎉 10 repas ensemble', debloque: repas.size >= 10 },
+        { titre: '📖 Carnet bien rempli, 5 recettes', debloque: nbRecettes >= 5 },
+        { titre: '🎂 Anniversaire renseigné', debloque: anniversaire },
+        { titre: '👨‍👩‍👧‍👦 Grande famille, 5 membres', debloque: nbMembres >= 5 },
+      ]);
+    }
+    charger();
+    return () => {
+      annule = true;
+    };
+  }, [familyId]);
+
+  if (!familyId || !badges) return null;
+  return (
+    <View style={styles.badgesBox}>
+      <Text style={styles.badgesTitle}>🏆 Badges de la famille</Text>
+      {badges.map(badge => (
+        <Text
+          key={badge.titre}
+          style={[styles.badgeText, !badge.debloque && styles.badgeVerrouille]}
+        >
+          {badge.debloque ? '✅' : '🔒'} {badge.titre}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 export default function CarteScreen() {
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
@@ -336,6 +405,7 @@ const logo = (
         )}
 
         <CompteurRepas />
+        <BadgesFamille />
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/aide' as never)}
@@ -361,6 +431,10 @@ const styles = StyleSheet.create({
   etoiles: { fontSize: 22, textAlign: 'center', marginBottom: 8 },
   logoPressable: { alignItems: 'center' },
   motFamille: { color: '#5C4632', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 12 },
+  badgesBox: { backgroundColor: '#DCEBFA', borderColor: '#3A7BD5', borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 12, width: '100%', maxWidth: 520 },
+  badgesTitle: { color: '#24507E', fontSize: 16, fontWeight: '800', marginBottom: 8, textAlign: 'center' },
+  badgeText: { color: '#24352B', fontSize: 14, lineHeight: 21 },
+  badgeVerrouille: { color: '#8A94A0' },
   compteurBox: { backgroundColor: '#DFF2E4', borderColor: '#2E7D5B', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 12, marginTop: 14, alignItems: 'center' },
   compteurText: { color: '#245C44', fontSize: 14, textAlign: 'center' },
   content: { padding: 12, paddingTop: 92, paddingBottom: 20, alignItems: 'center' },
