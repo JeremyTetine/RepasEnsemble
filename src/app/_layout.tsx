@@ -145,6 +145,10 @@ export default function TabLayout() {
     useState<'login' | 'signup'>('login');
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [familyName, setFamilyName] = useState('');
+  const [inviteLink, setInviteLink] = useState('');
+  const [inviteFamilyName, setInviteFamilyName] = useState<string | null>(null);
+  const [inviteMessage, setInviteMessage] = useState('');
+  const [joiningFamily, setJoiningFamily] = useState(false);
   const [creatingFamily, setCreatingFamily] = useState(false);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -710,6 +714,36 @@ export default function TabLayout() {
     }
   }
 
+  function extractInviteToken(value: string) {
+    const clean = value.trim();
+    const match = clean.match(/token=([^&\s]+)/);
+    return match ? decodeURIComponent(match[1]) : clean;
+  }
+
+  async function checkInviteLink() {
+    const token = extractInviteToken(inviteLink);
+    if (!token) { setInviteFamilyName(null); setInviteMessage('Colle le lien d’invitation reçu.'); return; }
+    const { data, error } = await supabase.rpc('get_invitation_family_name', { p_token: token });
+    if (error || !data) { setInviteFamilyName(null); setInviteMessage('Ce lien n’est plus valable. Demande un nouveau lien à ta famille.'); return; }
+    setInviteFamilyName(data as string);
+    setInviteMessage('');
+  }
+
+  async function joinFamily() {
+    const token = extractInviteToken(inviteLink);
+    if (!token || !inviteFamilyName) return;
+    try {
+      setJoiningFamily(true);
+      const { error } = await supabase.rpc('accept_family_invitation', { p_token: token });
+      if (error) throw error;
+      setInviteMessage('Bienvenue dans la famille ' + inviteFamilyName + ' ! Recharge la page si le sondage ne s’affiche pas.');
+    } catch {
+      setInviteMessage('Impossible de rejoindre cette famille. Vérifie que tu es connecté avec la même adresse e-mail que l’invitation.');
+    } finally {
+      setJoiningFamily(false);
+    }
+  }
+
   async function createFamily() {
     const cleanName = familyName.trim();
     if (!authUserId) {
@@ -869,6 +903,25 @@ export default function TabLayout() {
                   </Text>
                 )}
               </Pressable>
+              <Text style={[styles.heading, { marginTop: 24 }]}>Ou rejoins une famille</Text>
+              <Text style={styles.subtitle}>Tu as reçu un lien d’invitation ? Colle-le ici.</Text>
+              <TextInput
+                style={styles.input}
+                value={inviteLink}
+                onChangeText={value => { setInviteLink(value); setInviteFamilyName(null); }}
+                placeholder="Colle ton lien d’invitation"
+                placeholderTextColor="#9AA79D"
+                autoCapitalize="none"
+              />
+              <Pressable style={styles.loginButton} onPress={() => void checkInviteLink()}>
+                <Text style={styles.loginButtonText}>Vérifier le lien</Text>
+              </Pressable>
+              {inviteFamilyName ? (
+                <Pressable style={[styles.loginButton, joiningFamily && styles.disabledButton]} onPress={() => void joinFamily()} disabled={joiningFamily}>
+                  {joiningFamily ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.loginButtonText}>Rejoindre la famille {inviteFamilyName}</Text>}
+                </Pressable>
+              ) : null}
+              {inviteMessage ? <Text style={styles.subtitle}>{inviteMessage}</Text> : null}
             </View>
           </ScrollView>
         ) : (
