@@ -78,18 +78,18 @@ const mealPresentation: Record<
 > = {
   breakfast: {
     emoji: '🥐',
-    backgroundColor: '#FFF8E8',
-    accentColor: '#9A6B18',
+    backgroundColor: '#FFF6E0',
+    accentColor: '#B5761F',
   },
   lunch: {
     emoji: '🥗',
-    backgroundColor: '#EFF7EF',
-    accentColor: '#315B45',
+    backgroundColor: '#EAF7EE',
+    accentColor: '#2E7D5B',
   },
   dinner: {
     emoji: '🍽️',
-    backgroundColor: '#F2EFF9',
-    accentColor: '#61518B',
+    backgroundColor: '#DCEBFA',
+    accentColor: '#3A7BD5',
   },
 };
 
@@ -161,7 +161,7 @@ export default function PlanningScreen() {
         rows += '<tr><td>' + day + ' ' + formatDayDate(WEEK_KEY, dayIndex) + '</td><td>' + meal.label + '</td><td>' + esc(dish || '—') + '</td><td>' + esc(present.join(', ') || '—') + '</td></tr>';
       });
     });
-    const html = '<html><head><title>Menus de la semaine</title><style>body{font-family:sans-serif;padding:24px;color:#263D32}h1{color:#315B45;font-size:22px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #D8E2D8;padding:8px;text-align:left;font-size:14px}th{background:#E9EFE9}</style></head><body><h1>Menus de la semaine du ' + formatDateKey(WEEK_KEY) + '</h1><table><tr><th>Jour</th><th>Repas</th><th>Menu</th><th>Présents</th></tr>' + rows + '</table></body></html>';
+    const html = '<html><head><title>Menus de la semaine</title><style>body{font-family:sans-serif;padding:24px;color:#24352B}h1{color:#2E7D5B;font-size:22px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #D8E2D8;padding:8px;text-align:left;font-size:14px}th{background:#E9EFE9}</style></head><body><h1>Menus de la semaine du ' + formatDateKey(WEEK_KEY) + '</h1><table><tr><th>Jour</th><th>Repas</th><th>Menu</th><th>Présents</th></tr>' + rows + '</table></body></html>';
     const w = typeof window !== 'undefined' ? window.open('', '_blank') : null;
     if (!w) { setShareMessage('Autorise les fenêtres pop-up pour imprimer.'); return; }
     w.document.write(html); w.document.close(); w.focus(); w.print();
@@ -647,7 +647,7 @@ export default function PlanningScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#315B45" />
+        <ActivityIndicator size="large" color="#2E7D5B" />
         <Text style={styles.loadingText}>Chargement du planning...</Text>
       </View>
     );
@@ -1156,7 +1156,7 @@ export default function PlanningScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F5EF',
+    backgroundColor: '#FFF9F2',
   },
   content: {
     padding: 16,
@@ -1174,23 +1174,23 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   loadingText: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 15,
     fontWeight: '600',
   },
   errorTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 20,
     fontWeight: '800',
   },
   errorText: {
-    color: '#B45D54',
+    color: '#D64541',
     fontSize: 12,
     lineHeight: 18,
     marginTop: 5,
   },
   retryButton: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     borderRadius: 11,
     paddingVertical: 12,
     paddingHorizontal: 24,
@@ -1214,17 +1214,17 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     alignItems: 'center',
     justifyContent: 'center',
   },
   navButtonDisabled: {
     opacity: 0.4,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   navButtonText: {
     fontSize: 20,
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '800',
   },
   navButtonDisabledText: {
@@ -1244,7 +1244,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#263D32',
+    color: '#24352B',
     marginTop: 4,
     textAlign: 'center',
   },
@@ -1258,7 +1258,7 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#263D32',
+    color: '#24352B',
     marginTop: 10,
     marginBottom: 10,
   },
@@ -1273,53 +1273,53 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   feedbackSuccess: {
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#DFF2E4',
     borderColor: '#B9D2B4',
   },
   feedbackError: {
-    backgroundColor: '#FBEDEB',
-    borderColor: '#EFC4BF',
+    backgroundColor: '#FDE3E1',
+    borderColor: '#F5B8B3',
   },
   feedbackInfo: {
-    backgroundColor: '#FDF3E8',
-    borderColor: '#F0E0C8',
+    backgroundColor: '#FFF3E4',
+    borderColor: '#F7E3C8',
   },
   feedbackText: {
     flex: 1,
-    color: '#263D32',
+    color: '#24352B',
     fontWeight: '600',
     fontSize: 13,
     lineHeight: 19,
   },
   feedbackClose: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontWeight: '800',
     fontSize: 14,
   },
   notice: {
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#DFF2E4',
     padding: 14,
     borderRadius: 13,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#DCE7DA',
+    borderColor: '#DFF2E4',
   },
   noticeClosed: {
-    backgroundColor: '#FDF3E8',
+    backgroundColor: '#FFF3E4',
     padding: 14,
     borderRadius: 13,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#F0E0C8',
+    borderColor: '#F7E3C8',
   },
   noticeText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '600',
     fontSize: 13,
     lineHeight: 19,
   },
   noticeTextClosed: {
-    color: '#9A6B18',
+    color: '#B5761F',
     fontWeight: '600',
     fontSize: 13,
     lineHeight: 19,
@@ -1338,7 +1338,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
@@ -1346,7 +1346,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   quickActionText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '700',
     fontSize: 12,
     textAlign: 'center',
@@ -1357,7 +1357,7 @@ const styles = StyleSheet.create({
     padding: 0,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
     elevation: 2,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -1367,10 +1367,10 @@ const styles = StyleSheet.create({
   adminHeader: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E8EDE7',
+    borderBottomColor: '#EAF4EC',
   },
   adminTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 17,
     fontWeight: '800',
   },
@@ -1385,16 +1385,16 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#E1E8E0',
+    borderTopColor: '#DFF2E4',
   },
   memberResponse: {
-    backgroundColor: '#F7F5EF',
+    backgroundColor: '#FFF9F2',
     borderRadius: 8,
     padding: 9,
     marginTop: 6,
   },
   memberResponseText: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 12,
     lineHeight: 18,
   },
@@ -1408,7 +1408,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   dayColumnToday: {
-    borderColor: '#315B45',
+    borderColor: '#2E7D5B',
     borderWidth: 2,
   },
   dayColumnPast: {
@@ -1419,13 +1419,13 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   mealSummary: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
   },
   chevron: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 18,
     fontWeight: '800',
     paddingHorizontal: 6,
@@ -1435,7 +1435,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
     overflow: 'hidden',
     elevation: 2,
     shadowColor: '#000000',
@@ -1444,7 +1444,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   dayHeader: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 12,
     alignItems: 'center',
   },
@@ -1461,7 +1461,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   mealCard: {
-    backgroundColor: '#F7F5EF',
+    backgroundColor: '#FFF9F2',
     borderRadius: 14,
     padding: 14,
     margin: 12,
@@ -1486,11 +1486,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: '800',
-    color: '#263D32',
+    color: '#24352B',
     marginLeft: 8,
   },
   incompleteBadge: {
-    backgroundColor: '#A47A35',
+    backgroundColor: '#C47F2A',
     borderRadius: 12,
     width: 24,
     height: 24,
@@ -1509,7 +1509,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionLabel: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 11,
     fontWeight: '700',
     marginBottom: 6,
@@ -1527,24 +1527,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
   },
   statusChipSelected: {
-    backgroundColor: '#315B45',
-    borderColor: '#315B45',
+    backgroundColor: '#2E7D5B',
+    borderColor: '#2E7D5B',
   },
   statusChipAbsent: {
-    backgroundColor: '#B45D54',
-    borderColor: '#B45D54',
+    backgroundColor: '#D64541',
+    borderColor: '#D64541',
   },
   statusChipUncertain: {
-    backgroundColor: '#A47A35',
-    borderColor: '#A47A35',
+    backgroundColor: '#C47F2A',
+    borderColor: '#C47F2A',
   },
   statusChipText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#526B59',
+    color: '#4A6B5A',
   },
   statusChipTextSelected: {
     color: '#FFFFFF',
@@ -1564,10 +1564,10 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     borderRadius: 10,
     padding: 12,
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 14,
   },
   readOnly: {
@@ -1575,7 +1575,7 @@ const styles = StyleSheet.create({
     color: '#78847B',
   },
   validateButton: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     borderRadius: 11,
     padding: 14,
     alignItems: 'center',
@@ -1591,17 +1591,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   participationCount: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '800',
     fontSize: 15,
   },
   uncertainText: {
-    color: '#A47A35',
+    color: '#C47F2A',
     fontSize: 12,
     fontWeight: '700',
   },
   absentText: {
-    color: '#B45D54',
+    color: '#D64541',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1611,7 +1611,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   deleteResponseText: {
-    color: '#B45D54',
+    color: '#D64541',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -1620,7 +1620,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   confirmDeleteText: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1634,11 +1634,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     alignItems: 'center',
   },
   confirmDeleteCancelText: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1646,7 +1646,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 10,
     borderRadius: 10,
-    backgroundColor: '#B45D54',
+    backgroundColor: '#D64541',
     alignItems: 'center',
   },
   confirmDeleteConfirmText: {
@@ -1665,6 +1665,6 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   helpLink: { alignItems: 'center', paddingVertical: 18 },
-  shareMessage: { textAlign: 'center', color: '#315B45', fontSize: 14, paddingBottom: 12 },
-  helpLinkText: { color: '#315B45', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
+  shareMessage: { textAlign: 'center', color: '#2E7D5B', fontSize: 14, paddingBottom: 12 },
+  helpLinkText: { color: '#2E7D5B', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
 });
