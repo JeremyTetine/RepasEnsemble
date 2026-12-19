@@ -926,6 +926,9 @@ export default function TabLayout() {
                 </Pressable>
               ) : null}
               {inviteMessage ? <Text style={styles.subtitle}>{inviteMessage}</Text> : null}
+              <Pressable style={[styles.loginButton, { marginTop: 24 }]} onPress={() => void signOutCurrentSession(supabase.auth)}>
+                <Text style={styles.loginButtonText}>Retour à la connexion</Text>
+              </Pressable>
             </View>
           </ScrollView>
         ) : (
