@@ -259,7 +259,7 @@ export default function CarteScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF9F2' },
-  content: { padding: 12, paddingBottom: 20, alignItems: 'center' },
+  content: { padding: 12, paddingTop: 92, paddingBottom: 20, alignItems: 'center' },
   logoCard: {
     backgroundColor: '#FFFFFF',
     borderColor: '#2E7D5B',
