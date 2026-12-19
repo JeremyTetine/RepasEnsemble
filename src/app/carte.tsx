@@ -10,6 +10,9 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useCurrentMember } from '@/contexts/UserContext';
+import { supabase } from '@/lib/supabase';
+import { getParisWeek } from '@/lib/week';
 
 type Branche = {
   titre: string;
@@ -133,6 +136,57 @@ function CarteBranche({
         </View>
       ))}
     </Animated.View>
+  );
+}
+
+function CompteurRepas() {
+  const { currentMember } = useCurrentMember();
+  const familyId = currentMember?.familyId;
+  const [visible, setVisible] = useState(false);
+  const [total, setTotal] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!familyId) return;
+    let annule = false;
+    async function charger() {
+      const semaineActuelle = getParisWeek(new Date()).startKey;
+      const { data, error } = await supabase
+        .from('meal_responses')
+        .select('week_start, day_index, meal_id, status')
+        .eq('family_id', familyId)
+        .lt('week_start', semaineActuelle)
+        .limit(5000);
+      if (annule || error || !data) return;
+      const repas = new Set<string>();
+      for (const ligne of data) {
+        if (ligne.status === 'present') {
+          repas.add(`${ligne.week_start}-${ligne.day_index}-${ligne.meal_id}`);
+        }
+      }
+      setTotal(repas.size);
+    }
+    charger();
+    return () => {
+      annule = true;
+    };
+  }, [familyId]);
+
+  if (!familyId) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Compteur de repas ensemble"
+      onPress={() => setVisible(true)}
+      style={styles.compteurBox}
+    >
+      <Text style={styles.compteurText}>
+        {visible
+          ? total === null
+            ? '🍽️ Je compte vos repas ensemble…'
+            : `🍽️ ${total} repas déjà partagés ensemble, et ce n’est que le début !`
+          : '🤫 Un compteur caché… touche pour le découvrir'}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -261,6 +315,7 @@ function onRetourPress() {
           </>
         )}
 
+        <CompteurRepas />
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/aide' as never)}
@@ -284,6 +339,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF9F2' },
   containerNuit: { backgroundColor: '#10182E' },
   etoiles: { fontSize: 22, textAlign: 'center', marginBottom: 8 },
+  compteurBox: { backgroundColor: '#DFF2E4', borderColor: '#2E7D5B', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 12, marginTop: 14, alignItems: 'center' },
+  compteurText: { color: '#245C44', fontSize: 14, textAlign: 'center' },
   content: { padding: 12, paddingTop: 92, paddingBottom: 20, alignItems: 'center' },
   logoCard: {
     backgroundColor: '#FFFFFF',
