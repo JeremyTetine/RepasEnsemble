@@ -113,9 +113,9 @@ describe('formatWeekRange', () => {
 
 describe('week-day history labels', () => {
   it('keeps Monday-based historical weeks and labels Thursday-cycle slots correctly', () => {
-    expect(getHistoryDayLabel('2026-11-23', 0)).toBe('Lundi');
-    expect(getHistoryDayLabel('2026-12-10', 0)).toBe('Jeudi');
-    expect(getHistoryDayLabel('2026-12-10', 7)).toBe('Jeudi');
+    expect(getHistoryDayLabel('2026-11-23', 0)).toBe('Lundi 23 novembre');
+    expect(getHistoryDayLabel('2026-12-10', 0)).toBe('Jeudi 10 décembre');
+    expect(getHistoryDayLabel('2026-12-10', 7)).toBe('Jeudi 17 décembre');
     expect(getWeekEndKey('2026-11-23')).toBe('2026-11-29');
     expect(getWeekEndKey('2026-12-10')).toBe('2026-12-17');
   });

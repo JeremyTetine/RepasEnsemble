@@ -153,5 +153,7 @@ export function getHistoryDayLabel(weekStart: string, dayIndex: number) {
     'Vendredi',
     'Samedi',
   ];
-  return labels[date.getUTCDay()] || 'Jour';
+  const dayName = labels[date.getUTCDay()] || 'Jour';
+  const months = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  return dayName + ' ' + date.getUTCDate() + ' ' + months[date.getUTCMonth()];
 }
