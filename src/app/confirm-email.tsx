@@ -47,7 +47,7 @@ export default function ConfirmEmailScreen() {
       <View style={styles.card}>
         {status === 'checking' ? (
           <>
-            <ActivityIndicator size="large" color="#315B45" />
+            <ActivityIndicator size="large" color="#2E7D5B" />
             <Text style={styles.title}>Vérification en cours...</Text>
           </>
         ) : status === 'confirmed' ? (
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     padding: 22,
   },
   title: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 24,
     fontWeight: '800',
     textAlign: 'center',
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   button: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     borderRadius: 13,
     padding: 16,
     alignItems: 'center',

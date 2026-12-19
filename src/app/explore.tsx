@@ -148,7 +148,7 @@ export default function FamilyScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color="#315B45" />
+        <ActivityIndicator size="large" color="#2E7D5B" />
         <Text style={styles.loadingText}>
           Chargement de la famille...
         </Text>
@@ -312,7 +312,7 @@ export default function FamilyScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F5EF', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: '#FFF9F2', justifyContent: 'center' },
   content: {
     padding: 18,
     paddingTop: 96,
@@ -321,14 +321,14 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  loadingText: { textAlign: 'center', marginTop: 12, color: '#315B45' },
+  loadingText: { textAlign: 'center', marginTop: 12, color: '#2E7D5B' },
   eyebrow: {
     color: '#78847B',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.2,
   },
-  title: { color: '#263D32', fontSize: 28, fontWeight: '800', marginTop: 4 },
+  title: { color: '#24352B', fontSize: 28, fontWeight: '800', marginTop: 4 },
   banner: {
     width: '100%',
     height: 150,
@@ -348,10 +348,10 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   connectedText: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 12,
@@ -364,32 +364,32 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
   },
-  logoutButtonText: { color: '#B45D54', fontSize: 14, fontWeight: '800' },
+  logoutButtonText: { color: '#D64541', fontSize: 14, fontWeight: '800' },
   noticeCard: {
-    backgroundColor: '#E9EFE9',
+    backgroundColor: '#DFF2E4',
     borderRadius: 12,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: '#D7E2D5',
   },
-  noticeText: { color: '#315B45', fontSize: 13, lineHeight: 19 },
+  noticeText: { color: '#2E7D5B', fontSize: 13, lineHeight: 19 },
   actionCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 17,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   actionButton: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 15,
     borderRadius: 12,
     alignItems: 'center',
   },
   actionButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  secondaryActionButton: { backgroundColor: '#E8F0E7', marginTop: 9 },
-  secondaryActionText: { color: '#315B45' },
+  secondaryActionButton: { backgroundColor: '#DFF2E4', marginTop: 9 },
+  secondaryActionText: { color: '#2E7D5B' },
   listHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 12,
   },
-  sectionTitle: { color: '#263D32', fontSize: 20, fontWeight: '800' },
+  sectionTitle: { color: '#24352B', fontSize: 20, fontWeight: '800' },
   counter: { color: '#78847B', fontSize: 12, fontWeight: '600' },
   emptyCard: {
     backgroundColor: '#FFFFFF',
@@ -405,10 +405,10 @@ const styles = StyleSheet.create({
     padding: 25,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   emptyIcon: { fontSize: 35, marginBottom: 12 },
-  emptyTitle: { color: '#263D32', fontSize: 16, fontWeight: '800' },
+  emptyTitle: { color: '#24352B', fontSize: 16, fontWeight: '800' },
   emptyText: {
     color: '#78847B',
     fontSize: 13,
@@ -423,59 +423,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   avatar: {
     width: 43,
     height: 43,
     borderRadius: 22,
-    backgroundColor: '#E9EFE9',
+    backgroundColor: '#DFF2E4',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: '#315B45', fontSize: 18, fontWeight: '800' },
+  avatarText: { color: '#2E7D5B', fontSize: 18, fontWeight: '800' },
   memberInfo: { flex: 1, marginLeft: 12 },
-  memberName: { color: '#263D32', fontSize: 15, fontWeight: '800' },
+  memberName: { color: '#24352B', fontSize: 15, fontWeight: '800' },
   memberRole: { color: '#78847B', fontSize: 12, marginTop: 4 },
   deleteButton: { padding: 8 },
-  deleteText: { color: '#B45D54', fontSize: 12, fontWeight: '700' },
+  deleteText: { color: '#D64541', fontSize: 12, fontWeight: '700' },
   confirmRow: { flexDirection: 'row', gap: 8 },
   confirmButton: {
-    backgroundColor: '#B45D54',
+    backgroundColor: '#D64541',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
   confirmText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   cancelButton: {
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#DFF2E4',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  cancelText: { color: '#315B45', fontSize: 12, fontWeight: '800' },
+  cancelText: { color: '#2E7D5B', fontSize: 12, fontWeight: '800' },
   table: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     borderRadius: 12,
     overflow: 'hidden',
   },
   tableRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#E8EDE7',
+    borderTopColor: '#EAF4EC',
   },
-  tableRowAlt: { backgroundColor: '#F7F5EF' },
-  tableHeaderRow: { backgroundColor: '#315B45', borderTopWidth: 0 },
+  tableRowAlt: { backgroundColor: '#FFF9F2' },
+  tableHeaderRow: { backgroundColor: '#2E7D5B', borderTopWidth: 0 },
   headerCell: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   memberCell: { width: 150, padding: 10 },
   infoCell: {
     flex: 1,
     padding: 10,
     borderLeftWidth: 1,
-    borderLeftColor: '#E8EDE7',
-    color: '#263D32',
+    borderLeftColor: '#EAF4EC',
+    color: '#24352B',
     fontSize: 13,
     lineHeight: 18,
   },  footer: {

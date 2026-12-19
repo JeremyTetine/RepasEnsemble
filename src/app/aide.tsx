@@ -65,16 +65,16 @@ export default function AideScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F5EF' },
+  container: { flex: 1, backgroundColor: '#FFF9F2' },
   content: { padding: 22, maxWidth: 760, width: '100%', alignSelf: 'center' },
-  title: { color: '#315B45', fontSize: 28, fontWeight: '800', marginBottom: 10 },
+  title: { color: '#2E7D5B', fontSize: 28, fontWeight: '800', marginBottom: 10 },
   intro: { color: '#4A5A4F', fontSize: 16, lineHeight: 23, marginBottom: 18 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, marginBottom: 12 },
-  cardTitle: { color: '#315B45', fontSize: 18, fontWeight: '700', marginBottom: 6 },
+  cardTitle: { color: '#2E7D5B', fontSize: 18, fontWeight: '700', marginBottom: 6 },
   cardBody: { color: '#3D4A40', fontSize: 15, lineHeight: 22 },
-  contactCard: { backgroundColor: '#315B45', borderRadius: 16, padding: 18, marginBottom: 16 },
+  contactCard: { backgroundColor: '#2E7D5B', borderRadius: 16, padding: 18, marginBottom: 16 },
   contactTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginBottom: 6 },
   contactBody: { color: '#FFFFFF', fontSize: 15, lineHeight: 22 },
-  button: { backgroundColor: '#E9EFE9', borderRadius: 13, padding: 16, alignItems: 'center', marginBottom: 24 },
-  buttonText: { color: '#315B45', fontSize: 16, fontWeight: '700' },
+  button: { backgroundColor: '#DFF2E4', borderRadius: 13, padding: 16, alignItems: 'center', marginBottom: 24 },
+  buttonText: { color: '#2E7D5B', fontSize: 16, fontWeight: '700' },
 });

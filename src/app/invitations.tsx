@@ -333,7 +333,7 @@ export default function InvitationsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#315B45" />
+        <ActivityIndicator size="large" color="#2E7D5B" />
       </SafeAreaView>
     );
   }
@@ -418,7 +418,7 @@ export default function InvitationsScreen() {
               disabled={creating}
             >
               {creating ? (
-                <ActivityIndicator color="#315B45" />
+                <ActivityIndicator color="#2E7D5B" />
               ) : (
                 <Text style={styles.qrCreateText}>
                   + Créer une invitation par QR code
@@ -576,7 +576,7 @@ export default function InvitationsScreen() {
                       <QRCode
                         value={qrToShow.url}
                         size={210}
-                        color="#263D32"
+                        color="#24352B"
                         backgroundColor="#FFFFFF"
                       />
                     </View>
@@ -618,7 +618,7 @@ export default function InvitationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F5EF',
+    backgroundColor: '#FFF9F2',
   },
   center: {
     flex: 1,
@@ -638,12 +638,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   backText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 16,
     fontWeight: '700',
   },
   title: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 28,
     fontWeight: '800',
   },
@@ -666,16 +666,16 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     padding: 14,
     marginBottom: 10,
-    color: '#263D32',
+    color: '#24352B',
   },
   createButton: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',
   },
   qrCreateButton: {
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#DFF2E4',
     padding: 15,
     borderRadius: 13,
     alignItems: 'center',
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   qrCreateText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '800',
     fontSize: 15,
   },
@@ -700,10 +700,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   invitationError: {
-    color: '#B45D54',
+    color: '#D64541',
   },
   invitationSuccess: {
-    color: '#315B45',
+    color: '#2E7D5B',
   },
   hint: {
     color: '#78847B',
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontWeight: '800',
     fontSize: 16,
   },
@@ -734,12 +734,12 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   invitationType: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '800',
     marginBottom: 5,
   },
   status: {
-    color: '#263D32',
+    color: '#24352B',
     fontWeight: '800',
   },
   invitedEmail: {
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   invitationLink: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 13,
     lineHeight: 19,
     marginTop: 12,
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
   actionButton: {
     flexGrow: 1,
     flexBasis: '30%',
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#DFF2E4',
     borderRadius: 10,
     padding: 11,
     alignItems: 'center',
@@ -773,11 +773,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7EAE8',
   },
   actionText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '700',
   },
   revokeText: {
-    color: '#B45D54',
+    color: '#D64541',
   },
   qrContainer: {
     alignItems: 'center',
@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   qrTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontWeight: '800',
     textAlign: 'center',
     marginBottom: 14,
@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   hideQrText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontWeight: '700',
   },
   eyebrow: {
@@ -825,10 +825,10 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   sectionTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 18,
     fontWeight: '800',
     marginTop: 22,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -872,15 +872,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   statusActive: {
-    backgroundColor: '#E9EFE9',
-    color: '#315B45',
+    backgroundColor: '#DFF2E4',
+    color: '#2E7D5B',
   },
   statusInactive: {
     backgroundColor: '#EEF0EC',
     color: '#78847B',
   },
   expiry: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 13,
     fontWeight: '700',
     paddingTop: 4,

@@ -86,7 +86,7 @@ export default function ResetPasswordScreen() {
       <View style={styles.card}>
         {state.status === 'checking' ? (
           <>
-            <ActivityIndicator size="large" color="#315B45" />
+            <ActivityIndicator size="large" color="#2E7D5B" />
             <Text style={styles.message}>
               Vérification du lien de récupération...
             </Text>
@@ -175,30 +175,30 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   title: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 24,
     fontWeight: '800',
     marginBottom: 14,
   },
   message: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 15,
     lineHeight: 22,
     marginBottom: 18,
   },
   error: {
-    color: '#B45D54',
+    color: '#D64541',
   },
   input: {
     backgroundColor: '#F7F8F4',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
   },
   button: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',

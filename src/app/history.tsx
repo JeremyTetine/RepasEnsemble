@@ -181,7 +181,7 @@ export default function HistoryScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#315B45" />
+          <ActivityIndicator size="large" color="#2E7D5B" />
           <Text style={styles.loadingText}>Chargement de l&apos;historique...</Text>
         </View>
       </SafeAreaView>
@@ -345,7 +345,7 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F5EF' },
+  container: { flex: 1, backgroundColor: '#FFF9F2' },
   content: {
     padding: 18,
     paddingTop: 96,
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F7F5EF',
+    backgroundColor: '#FFF9F2',
     gap: 10,
   },
   loadingText: { color: '#78847B' },
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1.2,
   },
-  title: { color: '#263D32', fontSize: 28, fontWeight: '800', marginTop: 4 },
+  title: { color: '#24352B', fontSize: 28, fontWeight: '800', marginTop: 4 },
   subtitle: {
     color: '#78847B',
     lineHeight: 20,
@@ -381,10 +381,10 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   weekTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 17,
     fontWeight: '800',
     textTransform: 'capitalize',
@@ -392,18 +392,18 @@ const styles = StyleSheet.create({
   weekMeta: { color: '#78847B', fontSize: 12, marginTop: 5, marginBottom: 10 },
   table: {
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     borderRadius: 12,
     overflow: 'hidden',
   },
   tableRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#E8EDE7',
+    borderTopColor: '#EAF4EC',
   },
-  tableRowAlt: { backgroundColor: '#F7F5EF' },
+  tableRowAlt: { backgroundColor: '#FFF9F2' },
   tableHeaderRow: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     borderTopWidth: 0,
   },
   headerCell: {
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   dayCell: {
     width: 92,
     padding: 10,
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 12,
     fontWeight: '800',
     textTransform: 'capitalize',
@@ -423,20 +423,20 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 10,
     borderLeftWidth: 1,
-    borderLeftColor: '#E8EDE7',
+    borderLeftColor: '#EAF4EC',
   },
-  mealDish: { color: '#263D32', fontSize: 14, fontWeight: '700' },
+  mealDish: { color: '#24352B', fontSize: 14, fontWeight: '700' },
   mealPeople: { color: '#78847B', fontSize: 12, marginTop: 3 },
   mealEmpty: { color: '#B9C4B9', fontSize: 14 },
-  mealNames: { color: '#315B45', fontSize: 12, marginTop: 3 },
+  mealNames: { color: '#2E7D5B', fontSize: 12, marginTop: 3 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
     padding: 17,
   },
-  emptyTitle: { color: '#263D32', fontWeight: '800' },
+  emptyTitle: { color: '#24352B', fontWeight: '800' },
   emptyText: { color: '#78847B', fontSize: 13, lineHeight: 19, marginTop: 5 },
   errorCard: {
     backgroundColor: '#FFF5F3',
@@ -451,11 +451,11 @@ const styles = StyleSheet.create({
   retryText: { color: '#9B453E', fontWeight: '800' },
   backButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#E8F0E7',
+    backgroundColor: '#DFF2E4',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     marginTop: 6,
   },
-  backButtonText: { color: '#315B45', fontWeight: '700' },
+  backButtonText: { color: '#2E7D5B', fontWeight: '700' },
 });

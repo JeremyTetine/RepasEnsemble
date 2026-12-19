@@ -858,7 +858,7 @@ export default function TabLayout() {
           <ResetPasswordScreen />
         ) : loading || passwordRecoveryState.status === 'checking' ? (
           <View style={styles.loading}>
-            <ActivityIndicator size="large" color="#315B45" />
+            <ActivityIndicator size="large" color="#2E7D5B" />
             <Text style={styles.message}>
               Chargement...
             </Text>
@@ -1117,7 +1117,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 29,
     fontWeight: '800',
-    color: '#263D32',
+    color: '#24352B',
     textAlign: 'center',
   },
   subtitle: {
@@ -1133,28 +1133,28 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   heading: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 19,
     fontWeight: '800',
     marginBottom: 20,
   },
   notice: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 14,
     lineHeight: 20,
     marginBottom: 16,
   },
   noticeError: {
-    color: '#B45D54',
+    color: '#D64541',
   },
   noticeInfo: {
     color: '#78847B',
   },
   label: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 8,
@@ -1162,15 +1162,15 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#F7F8F4',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     borderRadius: 12,
     padding: 14,
     fontSize: 16,
-    color: '#263D32',
+    color: '#24352B',
     marginBottom: 17,
   },
   loginButton: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',
@@ -1190,7 +1190,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchAuthText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1201,7 +1201,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   errorDetail: {
-    color: '#B45D54',
+    color: '#D64541',
     textAlign: 'center',
     marginTop: 12,
     marginBottom: 16,

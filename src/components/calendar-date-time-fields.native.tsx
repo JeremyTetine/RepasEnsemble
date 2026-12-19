@@ -111,7 +111,7 @@ export default function CalendarDateTimeFields({
           presentation={Platform.OS === 'android' ? 'dialog' : undefined}
           locale="fr_FR"
           is24Hour
-          accentColor="#315B45"
+          accentColor="#2E7D5B"
           onValueChange={(_event, selectedDate) => {
             if (selectedDate) handleValueChange(pickerTarget, selectedDate);
           }}
@@ -123,18 +123,18 @@ export default function CalendarDateTimeFields({
 }
 
 const styles = StyleSheet.create({
-  label: { color: '#526B59', fontSize: 13, fontWeight: '700', marginTop: 14, marginBottom: 6 },
+  label: { color: '#4A6B5A', fontSize: 13, fontWeight: '700', marginTop: 14, marginBottom: 6 },
   field: {
     minHeight: 48,
     justifyContent: 'center',
     backgroundColor: '#F7F8F4',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     paddingHorizontal: 13,
     paddingVertical: 9,
   },
-  fieldText: { color: '#263D32', fontSize: 15, fontWeight: '600' },
+  fieldText: { color: '#24352B', fontSize: 15, fontWeight: '600' },
   fieldCaption: { color: '#78847B', fontSize: 11, marginBottom: 3 },
   timeRow: { flexDirection: 'row', gap: 10 },
   timeField: { flex: 1 },
@@ -144,12 +144,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7F8F4',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     paddingLeft: 13,
   },
   endTimeButton: { flex: 1, justifyContent: 'center', minHeight: 46 },
   removeEndButton: { paddingHorizontal: 12, paddingVertical: 10 },
-  removeEndText: { color: '#B45D54', fontSize: 22, fontWeight: '700' },
+  removeEndText: { color: '#D64541', fontSize: 22, fontWeight: '700' },
   addEndField: { alignItems: 'center' },
-  addEndText: { color: '#315B45', fontWeight: '700' },
+  addEndText: { color: '#2E7D5B', fontWeight: '700' },
 });

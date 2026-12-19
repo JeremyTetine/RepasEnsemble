@@ -106,7 +106,7 @@ export default function PreferencesScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#315B45" />
+        <ActivityIndicator size="large" color="#2E7D5B" />
       </SafeAreaView>
     );
   }
@@ -204,8 +204,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 22, paddingBottom: 40 },
   backButton: { alignSelf: 'flex-start', marginBottom: 10 },
-  backText: { color: '#315B45', fontSize: 16, fontWeight: '700' },
-  title: { color: '#263D32', fontSize: 28, fontWeight: '800' },
+  backText: { color: '#2E7D5B', fontSize: 16, fontWeight: '700' },
+  title: { color: '#24352B', fontSize: 28, fontWeight: '800' },
   banner: {
     width: '100%',
     height: 140,
@@ -219,10 +219,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#E8EDE7',
+    borderColor: '#EAF4EC',
   },
   label: {
-    color: '#526B59',
+    color: '#4A6B5A',
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 8,
@@ -230,15 +230,15 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#F7F8F4',
     borderWidth: 1,
-    borderColor: '#E1E8E0',
+    borderColor: '#DFF2E4',
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
-    color: '#263D32',
+    color: '#24352B',
   },
   textArea: { minHeight: 100 },
   saveButton: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.6 },
   saveText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
   unavailableTitle: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 18,
     fontWeight: '800',
     marginBottom: 10,

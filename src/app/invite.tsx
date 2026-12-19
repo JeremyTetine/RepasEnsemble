@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 22,
   },
-  title: { color: '#263D32', fontSize: 26, fontWeight: '800' },
+  title: { color: '#24352B', fontSize: 26, fontWeight: '800' },
   banner: {
     width: '100%',
     height: 150,
@@ -237,9 +237,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   subtitle: { color: '#78847B', marginTop: 8, marginBottom: 20 },
-  notice: { color: '#B45D54', lineHeight: 20, marginBottom: 16 },
+  notice: { color: '#D64541', lineHeight: 20, marginBottom: 16 },
   button: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',

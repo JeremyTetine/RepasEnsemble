@@ -161,7 +161,7 @@ export default function PlanningScreen() {
         rows += '<tr><td>' + day + ' ' + formatDayDate(WEEK_KEY, dayIndex) + '</td><td>' + meal.label + '</td><td>' + esc(dish || '—') + '</td><td>' + esc(present.join(', ') || '—') + '</td></tr>';
       });
     });
-    const html = '<html><head><title>Menus de la semaine</title><style>body{font-family:sans-serif;padding:24px;color:#24352B}h1{color:#2E7D5B;font-size:22px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #D8E2D8;padding:8px;text-align:left;font-size:14px}th{background:#E9EFE9}</style></head><body><h1>Menus de la semaine du ' + formatDateKey(WEEK_KEY) + '</h1><table><tr><th>Jour</th><th>Repas</th><th>Menu</th><th>Présents</th></tr>' + rows + '</table></body></html>';
+    const html = '<html><head><title>Menus de la semaine</title><style>body{font-family:sans-serif;padding:24px;color:#24352B}h1{color:#2E7D5B;font-size:22px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #D8E2D8;padding:8px;text-align:left;font-size:14px}th{background:#DFF2E4}</style></head><body><h1>Menus de la semaine du ' + formatDateKey(WEEK_KEY) + '</h1><table><tr><th>Jour</th><th>Repas</th><th>Menu</th><th>Présents</th></tr>' + rows + '</table></body></html>';
     const w = typeof window !== 'undefined' ? window.open('', '_blank') : null;
     if (!w) { setShareMessage('Autorise les fenêtres pop-up pour imprimer.'); return; }
     w.document.write(html); w.document.close(); w.focus(); w.print();

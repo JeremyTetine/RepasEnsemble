@@ -228,10 +228,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
-    backgroundColor: '#E9EFE9',
+    backgroundColor: '#DFF2E4',
   },
   burgerText: {
-    color: '#315B45',
+    color: '#2E7D5B',
     fontSize: 18,
     fontWeight: '800',
   },
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.two,
     minWidth: 200,
-    shadowColor: '#263D32',
+    shadowColor: '#24352B',
     shadowOpacity: 0.15,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
   },
   menuItemText: {
-    color: '#263D32',
+    color: '#24352B',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
   },
   focusedButtonView: {
-    backgroundColor: '#315B45',
+    backgroundColor: '#2E7D5B',
   },
   focusedText: {
     fontWeight: '800',
