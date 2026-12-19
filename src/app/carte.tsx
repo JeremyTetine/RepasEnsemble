@@ -140,6 +140,8 @@ export default function CarteScreen() {
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
   const [logoAnim] = useState(() => new Animated.Value(0));
+  const [nuit, setNuit] = useState(false);
+  const [retourTaps, setRetourTaps] = useState<{ count: number; last: number }>({ count: 0, last: 0 });
   const [brancheAnims] = useState(() =>
     BRANCHES.map(() => new Animated.Value(0))
   );
@@ -164,6 +166,26 @@ export default function CarteScreen() {
     ]).start();
   }, [brancheAnims, logoAnim]);
 
+function onRetourPress() {
+    const maintenant = Date.now();
+    const count = maintenant - retourTaps.last < 600 ? retourTaps.count + 1 : 1;
+    if (count >= 2) {
+      setRetourTaps({ count: 0, last: maintenant });
+      setNuit(valeur => !valeur);
+      return;
+    }
+    setRetourTaps({ count, last: maintenant });
+    setTimeout(() => {
+      setRetourTaps(actuel => {
+        if (actuel.count === 1 && Date.now() - actuel.last >= 600) {
+          router.push('/' as never);
+          return { count: 0, last: 0 };
+        }
+        return actuel;
+      });
+    }, 650);
+  }
+
   const logoStyle = {
     opacity: logoAnim,
     transform: [
@@ -187,8 +209,9 @@ export default function CarteScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, nuit && styles.containerNuit]}>
       <ScrollView contentContainerStyle={styles.content}>
+        {nuit ? <Text style={styles.etoiles}>✨ ⭐ ✨ 🌙 ✨ ⭐ ✨</Text> : null}
         {isPhone ? (
           <>
             {logo}
@@ -247,7 +270,7 @@ export default function CarteScreen() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/' as never)}
+          onPress={onRetourPress}
           style={styles.backButton}
         >
           <Text style={styles.backText}>Retour au sondage</Text>
@@ -259,6 +282,8 @@ export default function CarteScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF9F2' },
+  containerNuit: { backgroundColor: '#10182E' },
+  etoiles: { fontSize: 22, textAlign: 'center', marginBottom: 8 },
   content: { padding: 12, paddingTop: 92, paddingBottom: 20, alignItems: 'center' },
   logoCard: {
     backgroundColor: '#FFFFFF',
