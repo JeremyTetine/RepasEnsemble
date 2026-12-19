@@ -781,6 +781,16 @@ export default function RecipesScreen() {
               }
             )}
           </View>
+{search.trim().toLocaleLowerCase('fr-FR') === 'surprise' && recipes.length > 0 ? (
+            <View style={styles.surpriseCard}>
+              <Text style={styles.surpriseTitle}>👨‍🍳 Recette du chef, chut…</Text>
+              <Text style={styles.surpriseText}>
+                Tu as trouvé le mot secret ! Le chef te propose :{' '}
+                {recipes[new Date().getDate() % recipes.length].name}. À vos
+                fourneaux !
+              </Text>
+            </View>
+          ) : null}
           {recipes.length === 0 ? (
             <Text style={styles.message}>Aucune recette dans le carnet pour le moment.</Text>
           ) : visibleRecipes.length === 0 ? (
@@ -1018,6 +1028,9 @@ export default function RecipesScreen() {
 }
 
 const styles = StyleSheet.create({
+  surpriseCard: { backgroundColor: '#FFF3E4', borderColor: '#C47F2A', borderWidth: 2, borderStyle: 'dashed', borderRadius: 16, padding: 16, marginBottom: 14 },
+  surpriseTitle: { color: '#9A5F16', fontSize: 17, fontWeight: '800', marginBottom: 6 },
+  surpriseText: { color: '#5C4632', fontSize: 14, lineHeight: 20 },
   container: { flex: 1, backgroundColor: '#F7F8F4' },
   content: { padding: 20, paddingTop: 96, paddingBottom: 48 },
   center: {
