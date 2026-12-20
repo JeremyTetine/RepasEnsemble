@@ -25,7 +25,7 @@ const SECTIONS = [
   },
 {
     title: '6. Les onglets de la barre',
-    body: '🍽️ Sondage : dis qui mange, déjeuner et dîner, du lundi au dimanche. 👨‍👩‍👧‍👦 Famille : les membres et leurs préférences, allergies et restrictions. 📅 Calendrier : les événements de la famille et les anniversaires. 📖 Recettes : le carnet de recettes, avec celles que tu peux faire avec le stock. 🛒 Courses : la liste de courses de la semaine. 📦 Stock : ce qu’il reste à la maison, frigo, cellier et congélateur. 🗂️ Historique : les semaines passées et à venir en tableaux.',
+    body: '🍽️ Sondage : dis qui mange, déjeuner et dîner, du lundi au dimanche. 👨‍👩‍👧‍👦 Famille : les membres et leurs préférences, allergies et restrictions. 📅 Calendrier : les événements de la famille et les anniversaires. 📖 Recettes : le carnet de recettes, rangées par catégorie en liste compacte, clique sur une recette pour ses détails, avec celles que tu peux faire avec le stock. 🛒 Courses : la liste de courses de la semaine. 📦 Stock : ce qu’il reste à la maison, frigo, cellier et congélateur. 🗂️ Historique : les semaines passées et à venir en tableaux.',
   },
   {
     title: '7. Le menu sur téléphone',
