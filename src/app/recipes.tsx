@@ -40,6 +40,8 @@ type RecipeRow = {
   source: string | null;
   notes: string | null;
   verified: boolean;
+  kcal_per_portion: number | null;
+  nutrition_tags: string[];
   created_by: string | null;
 };
 
@@ -90,6 +92,24 @@ function formatIngredients(ingredients: IngredientRow[]) {
     .join('\n');
 }
 
+const NUTRITION_TAGS: { id: string; label: string }[] = [
+  { id: 'legumes', label: '🥦 Légumes' },
+  { id: 'proteine', label: '💪 Protéine' },
+  { id: 'feculent', label: '🍞 Féculent' },
+  { id: 'poisson', label: '🐟 Poisson' },
+  { id: 'viande', label: '🥩 Viande' },
+  { id: 'vegetarien', label: '🌱 Végétarien' },
+  { id: 'dessert', label: '🍰 Dessert' },
+];
+
+function formatEnergy(kcal: number) {
+  return kcal + ' kcal · ' + Math.round((kcal * 4.184) / 10) * 10 + ' kJ';
+}
+
+function getNutritionTagLabel(tag: string) {
+  return NUTRITION_TAGS.find(item => item.id === tag)?.label || tag;
+}
+
 function getCategoryLabel(category: RecipeCategory) {
   return RECIPE_CATEGORIES.find(item => item.id === category)?.label || 'Autre';
 }
@@ -120,6 +140,8 @@ export default function RecipesScreen() {
   const [notes, setNotes] = useState('');
   const [ingredientsText, setIngredientsText] = useState('');
   const [verified, setVerified] = useState(false);
+  const [kcalPerPortion, setKcalPerPortion] = useState('');
+  const [nutritionTags, setNutritionTags] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<RecipeCategory | 'all'>('all');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
@@ -159,7 +181,7 @@ export default function RecipesScreen() {
           supabase
             .from('family_recipes')
             .select(
-              'id, name, description, photo_url, category, base_servings, prep_minutes, cook_minutes, steps, source, notes, verified, created_by'
+              'id, name, description, photo_url, category, base_servings, prep_minutes, cook_minutes, steps, source, notes, verified, kcal_per_portion, nutrition_tags, created_by'
             )
             .eq('family_id', familyId)
             .order('name'),
@@ -198,6 +220,8 @@ export default function RecipesScreen() {
           cook_minutes: recipe.cook_minutes ?? null,
           steps: recipe.steps || null,
           source: recipe.source || null,
+          kcal_per_portion: recipe.kcal_per_portion ?? null,
+          nutrition_tags: recipe.nutrition_tags || [],
           created_by: recipe.created_by || null,
           ingredients: ingredients.filter(
             ingredient => ingredient.recipe_id === recipe.id
@@ -264,6 +288,8 @@ export default function RecipesScreen() {
     setNotes('');
     setIngredientsText('');
     setVerified(false);
+    setKcalPerPortion('');
+    setNutritionTags([]);
   }
 
   function editRecipe(recipe: Recipe) {
@@ -284,6 +310,8 @@ export default function RecipesScreen() {
     setNotes(recipe.notes || '');
     setIngredientsText(formatIngredients(recipe.ingredients));
     setVerified(recipe.verified);
+    setKcalPerPortion(recipe.kcal_per_portion === null ? '' : String(recipe.kcal_per_portion));
+    setNutritionTags(recipe.nutrition_tags || []);
   }
 
   async function saveRecipe() {
@@ -326,6 +354,11 @@ export default function RecipesScreen() {
       return;
     }
 
+const kcalValue = kcalPerPortion.trim() === '' ? null : Number(kcalPerPortion);
+    if (kcalValue !== null && (!Number.isInteger(kcalValue) || kcalValue <= 0 || kcalValue > 5000)) {
+      Alert.alert('Énergie à vérifier', 'Indique les kcal par portion en nombre entier entre 1 et 5000, ou laisse le champ vide.');
+      return;
+    }
     setSaving(true);
     try {
       const { error: saveError } = await supabase.rpc('save_family_recipe', {
@@ -342,6 +375,8 @@ export default function RecipesScreen() {
         p_source: source.trim() || null,
         p_notes: notes.trim() || null,
         p_verified: isAdmin && verified,
+        p_kcal_per_portion: kcalValue,
+        p_nutrition_tags: nutritionTags,
         p_ingredients: ingredients,
       });
       if (saveError) throw saveError;
@@ -619,6 +654,44 @@ export default function RecipesScreen() {
                 />
               </View>
             </View>
+<Text style={styles.label}>Énergie par portion (kcal, facultatif)</Text>
+            <TextInput
+              style={styles.input}
+              value={kcalPerPortion}
+              onChangeText={setKcalPerPortion}
+              keyboardType="number-pad"
+              placeholder="Ex. : 650"
+            />
+            <Text style={styles.hint}>
+              {kcalPerPortion.trim() !== '' && Number.isInteger(Number(kcalPerPortion)) && Number(kcalPerPortion) > 0
+                ? 'Soit ' + formatEnergy(Number(kcalPerPortion)) + ' par portion.'
+                : 'Sert à l’équilibre des menus. La conversion en kJ est automatique.'}
+            </Text>
+            <Text style={styles.label}>Étiquettes d’équilibre</Text>
+            <View style={styles.recipeChoices}>
+              {NUTRITION_TAGS.map(item => {
+                const selected = nutritionTags.includes(item.id);
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() =>
+                      setNutritionTags(previous =>
+                        selected
+                          ? previous.filter(tag => tag !== item.id)
+                          : [...previous, item.id]
+                      )
+                    }
+                    style={[styles.choice, selected && styles.choiceSelected]}
+                  >
+                    <Text style={[styles.choiceText, selected && styles.choiceSelectedText]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <Text style={styles.label}>Ingrédients</Text>
             <Text style={styles.hint}>
               Une ligne par ingrédient : nom | quantité | unité (ex. Farine | 400 | g)
@@ -828,6 +901,15 @@ export default function RecipesScreen() {
                     ? ` · cuisson ${recipe.cook_minutes} min`
                     : ''}
                 </Text>
+{recipe.kcal_per_portion !== null || recipe.nutrition_tags.length > 0 ? (
+                  <Text style={styles.message}>
+                    {recipe.kcal_per_portion !== null
+                      ? '⚖️ ' + formatEnergy(recipe.kcal_per_portion) + ' par portion'
+                      : ''}
+                    {recipe.kcal_per_portion !== null && recipe.nutrition_tags.length > 0 ? ' · ' : ''}
+                    {recipe.nutrition_tags.map(getNutritionTagLabel).join(' · ')}
+                  </Text>
+                ) : null}
                 {recipe.description ? (
                   <Text numberOfLines={3} style={styles.message}>
                     {recipe.description}
@@ -984,6 +1066,15 @@ export default function RecipesScreen() {
                   ? ` · Cuisson ${selectedRecipe.cook_minutes} min`
                   : ''}
               </Text>
+{selectedRecipe.kcal_per_portion !== null || selectedRecipe.nutrition_tags.length > 0 ? (
+                <Text style={styles.message}>
+                  {selectedRecipe.kcal_per_portion !== null
+                    ? '⚖️ ' + formatEnergy(selectedRecipe.kcal_per_portion) + ' par portion'
+                    : ''}
+                  {selectedRecipe.kcal_per_portion !== null && selectedRecipe.nutrition_tags.length > 0 ? ' · ' : ''}
+                  {selectedRecipe.nutrition_tags.map(getNutritionTagLabel).join(' · ')}
+                </Text>
+              ) : null}
               {selectedRecipe.description ? (
                 <Text style={styles.detailsText}>
                   {selectedRecipe.description}
