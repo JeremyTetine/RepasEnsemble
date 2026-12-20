@@ -743,6 +743,7 @@ export default function PlanningScreen() {
         </View>
       ) : null}
 
+      <EquilibreSemaine familyId={currentMember?.familyId} weekStart={WEEK_KEY} />
       <View style={styles.quickActions}>
         <Pressable
           style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
@@ -1163,6 +1164,119 @@ const MESSAGES_SECRET = [
   '🎉 Semaine terminée, place aux bons repas de la semaine qui vient.',
 ];
 
+type EquilibreRepas = {
+  dayIndex: number;
+  mealId: string;
+  name: string;
+  kcal: number | null;
+  tags: string[];
+};
+
+const ETIQUETTES_EQUILIBRE: Record<string, string> = {
+  legumes: '🥦 Légumes',
+  proteine: '💪 Protéine',
+  feculent: '🍞 Féculent',
+  poisson: '🐟 Poisson',
+  viande: '🥩 Viande',
+  vegetarien: '🌱 Végétarien',
+  dessert: '🍰 Dessert',
+};
+
+function EquilibreSemaine({ familyId, weekStart }: { familyId?: string; weekStart: string }) {
+  const [repas, setRepas] = useState<EquilibreRepas[]>([]);
+  const [dailyKcal, setDailyKcal] = useState<number | null>(null);
+  const [preferredUnit, setPreferredUnit] = useState('both');
+
+  useEffect(() => {
+    if (!familyId) return;
+    let annule = false;
+    async function charger() {
+      const [affectations, recettes, reglages] = await Promise.all([
+        supabase.from('weekly_meal_recipes').select('day_index, meal_id, recipe_id').eq('family_id', familyId).eq('week_start', weekStart),
+        supabase.from('family_recipes').select('id, name, kcal_per_portion, nutrition_tags').eq('family_id', familyId),
+        supabase.from('user_nutrition_settings').select('daily_kcal, preferred_unit').maybeSingle(),
+      ]);
+      if (annule) return;
+      const parId = new Map((recettes.data || []).map(recette => [recette.id, recette]));
+      setRepas(
+        (affectations.data || [])
+          .map(affectation => {
+            const recette = parId.get(affectation.recipe_id);
+            return recette
+              ? {
+                  dayIndex: affectation.day_index,
+                  mealId: affectation.meal_id,
+                  name: recette.name,
+                  kcal: recette.kcal_per_portion,
+                  tags: recette.nutrition_tags || [],
+                }
+              : null;
+          })
+          .filter((item): item is EquilibreRepas => item !== null)
+          .sort((a, b) => a.dayIndex - b.dayIndex || a.mealId.localeCompare(b.mealId))
+      );
+      setDailyKcal(reglages.data?.daily_kcal ?? null);
+      setPreferredUnit(reglages.data?.preferred_unit || 'both');
+    }
+    void charger();
+    return () => { annule = true; };
+  }, [familyId, weekStart]);
+
+  function energie(kcal: number) {
+    const kj = Math.round((kcal * 4.184) / 10) * 10;
+    if (preferredUnit === 'kcal') return kcal + ' kcal';
+    if (preferredUnit === 'kj') return kj + ' kJ';
+    return kcal + ' kcal · ' + kj + ' kJ';
+  }
+
+  function repere(kcal: number) {
+    if (!dailyKcal) return '';
+    const pourcentage = Math.round((kcal / dailyKcal) * 100);
+    const mot = pourcentage < 20 ? 'repas léger' : pourcentage <= 35 ? 'repas équilibré en quantité' : pourcentage <= 45 ? 'repas copieux' : 'repas très copieux';
+    return ' · ' + pourcentage + ' % de ton besoin · ' + mot;
+  }
+
+  const compteEtiquettes = repas.reduce<Record<string, number>>((compte, item) => {
+    item.tags.forEach(tag => { compte[tag] = (compte[tag] || 0) + 1; });
+    return compte;
+  }, {});
+  const conseils: string[] = [];
+  if (repas.length > 0 && !compteEtiquettes.legumes) conseils.push('Aucun repas avec légumes pour le moment, pense à en ajouter un.');
+  if (repas.length >= 4 && !compteEtiquettes.poisson && !compteEtiquettes.vegetarien) conseils.push('Ni poisson ni plat végétarien cette semaine, une idée pour varier ?');
+  if (dailyKcal && repas.filter(item => item.kcal !== null && item.kcal / dailyKcal > 0.35).length >= 3) conseils.push('Plusieurs repas copieux pour ton besoin, un repas plus léger équilibrerait la semaine.');
+
+  return (
+    <View style={styles.balanceCard}>
+      <Text style={styles.balanceTitle}>⚖️ Équilibre de la semaine</Text>
+      {repas.length === 0 ? (
+        <Text style={styles.balanceText}>
+          Affecte des recettes aux repas dans Recettes, rubrique « Recette par repas », et renseigne leurs kcal et étiquettes pour voir l’équilibre ici.
+        </Text>
+      ) : (
+        <>
+          {repas.map(item => (
+            <Text key={item.dayIndex + '-' + item.mealId} style={styles.balanceText}>
+              {days[item.dayIndex]} {item.mealId === 'lunch' ? 'déjeuner' : item.mealId === 'dinner' ? 'dîner' : item.mealId} : {item.name}
+              {item.kcal !== null ? ' — ' + energie(item.kcal) + ' par portion' + repere(item.kcal) : ' — kcal non renseignées, estimation incomplète'}
+              {item.tags.length > 0 ? ' · ' + item.tags.map(tag => ETIQUETTES_EQUILIBRE[tag] || tag).join(' · ') : ''}
+            </Text>
+          ))}
+          <Text style={styles.balanceText}>
+            Étiquettes de la semaine : {Object.keys(ETIQUETTES_EQUILIBRE).map(tag => (ETIQUETTES_EQUILIBRE[tag] || tag) + ' × ' + (compteEtiquettes[tag] || 0)).join(' · ')}
+          </Text>
+          {conseils.map(conseil => (
+            <Text key={conseil} style={styles.balanceAdvice}>💡 {conseil}</Text>
+          ))}
+          {!dailyKcal ? (
+            <Text style={styles.balanceText}>Renseigne ton besoin journalier privé dans Mon compte pour voir chaque repas en pourcentage de ta journée.</Text>
+          ) : null}
+          <Text style={styles.balanceText}>Repères indicatifs, pas un avis médical. Le petit-déjeuner et les collations ne sont pas comptés.</Text>
+        </>
+      )}
+    </View>
+  );
+}
+
 function MessageSecretDimanche() {
   const [visible, setVisible] = useState(false);
   const maintenant = new Date();
@@ -1185,6 +1299,10 @@ function MessageSecretDimanche() {
 }
 
 const styles = StyleSheet.create({
+  balanceCard: { backgroundColor: '#DCEBFA', borderColor: '#3A7BD5', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
+  balanceTitle: { color: '#24507E', fontSize: 16, fontWeight: '800', marginBottom: 8 },
+  balanceText: { color: '#24352B', fontSize: 13, lineHeight: 19, marginTop: 4 },
+  balanceAdvice: { color: '#24507E', fontSize: 13, lineHeight: 19, marginTop: 6, fontWeight: '700' },
   secretBox: { backgroundColor: '#FDE3E1', borderColor: '#D64541', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginTop: 14, alignItems: 'center' },
   secretText: { color: '#8A2F2C', fontSize: 14, textAlign: 'center' },
   container: {
