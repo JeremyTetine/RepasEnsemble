@@ -9,15 +9,23 @@ import { supabase } from '@/lib/supabase';
 import { useEffect, useState } from 'react';
 
 export default function ProfileScreen() {
-  const { currentMember, setCurrentMember } = useCurrentMember();
+  const { currentMember, setCurrentMember, authUserId } = useCurrentMember();
   const [signingOut, setSigningOut] = useState(false);
   const [birthDate, setBirthDate] = useState('');
   const [birthMessage, setBirthMessage] = useState('');
+  const [dailyKcal, setDailyKcal] = useState('');
+  const [preferredUnit, setPreferredUnit] = useState<'kcal' | 'kj' | 'both'>('both');
+  const [nutritionMessage, setNutritionMessage] = useState('');
   useEffect(() => {
     let mounted = true;
     async function load() {
       const { data } = await supabase.from('family_members').select('birth_date').eq('id', currentMember?.id || '').maybeSingle();
       if (mounted && data?.birth_date) { const [y, m, d] = data.birth_date.split('-'); setBirthDate(d + '/' + m + '/' + y); }
+const { data: nutrition } = await supabase.from('user_nutrition_settings').select('daily_kcal, preferred_unit').maybeSingle();
+      if (mounted && nutrition) {
+        setDailyKcal(nutrition.daily_kcal === null ? '' : String(nutrition.daily_kcal));
+        if (nutrition.preferred_unit === 'kcal' || nutrition.preferred_unit === 'kj' || nutrition.preferred_unit === 'both') setPreferredUnit(nutrition.preferred_unit);
+      }
     }
     if (currentMember?.id) void load();
     return () => { mounted = false; };
@@ -28,6 +36,21 @@ export default function ProfileScreen() {
     const iso = match[3] + '-' + match[2] + '-' + match[1];
     const { error } = await supabase.rpc('set_my_birth_date', { p_birth_date: iso });
     setBirthMessage(error ? 'Enregistrement impossible, réessaie.' : 'Date de naissance enregistrée. Seule ta famille la verra, dans le calendrier.');
+  }
+async function saveNutritionSettings() {
+    if (!authUserId) { setNutritionMessage('Reconnecte-toi pour enregistrer.'); return; }
+    const value = dailyKcal.trim() === '' ? null : Number(dailyKcal);
+    if (value !== null && (!Number.isInteger(value) || value < 800 || value > 6000)) {
+      setNutritionMessage('Indique un besoin entre 800 et 6000 kcal, ou laisse le champ vide.');
+      return;
+    }
+    const { error } = await supabase.from('user_nutrition_settings').upsert({
+      user_id: authUserId,
+      daily_kcal: value,
+      preferred_unit: preferredUnit,
+      updated_at: new Date().toISOString(),
+    });
+    setNutritionMessage(error ? 'Enregistrement impossible, réessaie.' : 'Besoin enregistré. Il reste privé, ta famille ne le voit pas.');
   }
 
   async function deleteAccount() {
@@ -137,6 +160,20 @@ export default function ProfileScreen() {
             <Text style={styles.saveText}>Enregistrer ma date de naissance</Text>
           </Pressable>
           {birthMessage ? <Text style={styles.birthMessage}>{birthMessage}</Text> : null}
+<Text style={styles.label}>Mon besoin journalier (privé, facultatif)</Text>
+          <Text style={styles.hint}>Sert seulement à comparer les repas à ton besoin, en kcal et en kJ. Ta famille ne le voit pas. Repère indicatif, pas un avis médical.</Text>
+          <TextInput style={styles.input} value={dailyKcal} onChangeText={setDailyKcal} placeholder='Ex. : 2200 kcal' placeholderTextColor='#9AA79D' keyboardType='number-pad' />
+          <View style={styles.unitRow}>
+            {[{ id: 'both' as const, label: 'kcal et kJ' }, { id: 'kcal' as const, label: 'kcal seulement' }, { id: 'kj' as const, label: 'kJ seulement' }].map(item => (
+              <Pressable key={item.id} accessibilityRole='button' accessibilityState={{ selected: preferredUnit === item.id }} onPress={() => setPreferredUnit(item.id)} style={[styles.unitChoice, preferredUnit === item.id && styles.unitChoiceSelected]}>
+                <Text style={[styles.unitText, preferredUnit === item.id && styles.unitTextSelected]}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable style={styles.saveButton} onPress={() => void saveNutritionSettings()}>
+            <Text style={styles.saveText}>Enregistrer mon besoin journalier</Text>
+          </Pressable>
+          {nutritionMessage ? <Text style={styles.birthMessage}>{nutritionMessage}</Text> : null}
 
         <Pressable
           style={styles.preferencesButton}
@@ -197,6 +234,12 @@ const styles = StyleSheet.create({
   saveButton: { backgroundColor: '#DFF2E4', padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 10 },
   saveText: { color: '#2E7D5B', fontWeight: '800' },
   birthMessage: { color: '#2E7D5B', marginTop: 8, fontSize: 14 },
+  hint: { color: '#78847B', fontSize: 12, lineHeight: 18, marginTop: 4 },
+  unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
+  unitChoice: { backgroundColor: '#F2F4F0', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 8 },
+  unitChoiceSelected: { backgroundColor: '#2E7D5B' },
+  unitText: { color: '#4A6B5A', fontSize: 12, fontWeight: '700' },
+  unitTextSelected: { color: '#FFFFFF' },
   preferencesButton: {
     backgroundColor: '#2E7D5B',
     padding: 16,
