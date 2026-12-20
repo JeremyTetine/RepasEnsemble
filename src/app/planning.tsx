@@ -553,6 +553,50 @@ export default function PlanningScreen() {
     }
   }
 
+  async function setAllResponses(status: Status) {
+    if (!currentMember?.familyId || !currentMember.id) return;
+    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
+      setFeedback({ type: 'info', message: 'Sondage clôturé : les réponses sont fermées depuis jeudi à 14 h (heure de Paris).' });
+      return;
+    }
+    const rows = days.flatMap((day, dayIndex) =>
+      meals.filter(meal => meal.id === 'lunch' || meal.id === 'dinner').map(meal => {
+        const existing = responses[dayIndex + '-' + meal.id + '-' + currentMember.id];
+        return {
+          family_id: currentMember.familyId,
+          member_id: currentMember.id,
+          week_start: WEEK_KEY,
+          day_index: dayIndex,
+          meal_id: meal.id,
+          status,
+          guests: existing?.guests || 0,
+          ...(mealWishesAvailable ? { meal_wish: existing?.mealWish || '' } : {}),
+        };
+      })
+    );
+    setSavingKey('all-responses');
+    setFeedback(null);
+    try {
+      const { error } = await supabase.from('meal_responses').upsert(rows, {
+        onConflict: 'family_id,member_id,week_start,day_index,meal_id',
+      });
+      if (error) throw error;
+      setResponses(previous => {
+        const next = { ...previous };
+        rows.forEach(row => {
+          const key = row.day_index + '-' + row.meal_id + '-' + currentMember.id;
+          next[key] = { status, guests: row.guests, mealWish: previous[key]?.mealWish || '' };
+        });
+        return next;
+      });
+      setFeedback({ type: 'success', message: status === 'present' ? 'Tu es présent à tous les repas de la semaine.' : 'Tu es absent à tous les repas de la semaine.' });
+    } catch (error) {
+      console.error('Enregistrement global impossible', error);
+      setFeedback({ type: 'error', message: 'Enregistrement impossible. Vérifie ta connexion, puis réessaie.' });
+    } finally {
+      setSavingKey(null);
+    }
+  }
   async function saveMenu(dayIndex: number, mealId: string, dish: string) {
     if (
       !currentMember?.familyId ||
@@ -743,6 +787,38 @@ export default function PlanningScreen() {
         </View>
       ) : null}
 
+      <View style={styles.recapCard}>
+        <Text style={styles.recapTitle}>📋 Tes réponses de la semaine</Text>
+        <View style={styles.recapRow}>
+          <Text style={[styles.recapCell, styles.recapDay, styles.recapHead]}>Jour</Text>
+          <Text style={[styles.recapCell, styles.recapHead]}>🥗 Déjeuner</Text>
+          <Text style={[styles.recapCell, styles.recapHead]}>🍽️ Dîner</Text>
+        </View>
+        {days.map((day, dayIndex) => (
+          <View key={day} style={styles.recapRow}>
+            <Text style={[styles.recapCell, styles.recapDay]}>{day} {formatDayDate(WEEK_KEY, dayIndex)}</Text>
+            {meals.filter(meal => meal.id === 'lunch' || meal.id === 'dinner').map(meal => {
+              const r = responses[dayIndex + '-' + meal.id + '-' + currentMember?.id];
+              const dish = (menus[dayIndex + '-' + meal.id] || '').trim();
+              const icon = !r ? '❓' : r.status === 'present' ? '✅' : r.status === 'absent' ? '❌' : '🤔';
+              return (
+                <Text key={meal.id} style={styles.recapCell}>
+                  {icon}{r && r.guests > 0 ? ' +' + r.guests : ''}{dish ? ' · ' + dish : ''}
+                </Text>
+              );
+            })}
+          </View>
+        ))}
+        <View style={styles.recapButtons}>
+          <Pressable style={[styles.recapButton, styles.recapButtonPresent]} disabled={surveyClosed || savingKey === 'all-responses'} onPress={() => void setAllResponses('present')}>
+            <Text style={styles.recapButtonText}>✅ Présent tout le temps</Text>
+          </Pressable>
+          <Pressable style={[styles.recapButton, styles.recapButtonAbsent]} disabled={surveyClosed || savingKey === 'all-responses'} onPress={() => void setAllResponses('absent')}>
+            <Text style={styles.recapButtonText}>❌ Absent tout le temps</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.recapHint}>✅ présent · ❌ absent · 🤔 incertain · ❓ pas encore répondu. Réponds ou modifie en dessous, le tableau se met à jour tout seul.</Text>
+      </View>
       <EquilibreSemaine familyId={currentMember?.familyId} weekStart={WEEK_KEY} />
       <View style={styles.quickActions}>
         <Pressable
@@ -1299,6 +1375,18 @@ function MessageSecretDimanche() {
 }
 
 const styles = StyleSheet.create({
+  recapCard: { backgroundColor: '#FFFFFF', borderColor: '#DFF2E4', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
+  recapTitle: { color: '#2E7D5B', fontSize: 16, fontWeight: '800', marginBottom: 8 },
+  recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
+  recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
+  recapDay: { flex: 0.9, fontWeight: '700' },
+  recapHead: { color: '#4A6B5A', fontWeight: '800' },
+  recapHint: { color: '#4A6B5A', fontSize: 12, lineHeight: 17, marginTop: 8 },
+  recapButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  recapButton: { flex: 1, minWidth: 150, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 10, alignItems: 'center' },
+  recapButtonPresent: { backgroundColor: '#DFF2E4' },
+  recapButtonAbsent: { backgroundColor: '#FDE3E1' },
+  recapButtonText: { color: '#24352B', fontWeight: '800', fontSize: 14 },
   balanceCard: { backgroundColor: '#DCEBFA', borderColor: '#3A7BD5', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
   balanceTitle: { color: '#24507E', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   balanceText: { color: '#24352B', fontSize: 13, lineHeight: 19, marginTop: 4 },

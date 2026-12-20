@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     title: '5. Réponds au sondage chaque semaine',
-    body: 'Dans l’onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent, absent ou incertain. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Avec la flèche en haut, tu peux aussi répondre à l’avance pour les semaines suivantes.',
+    body: 'Dans l’onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent, absent ou incertain. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Avec la flèche en haut, tu peux aussi répondre à l’avance pour les semaines suivantes. En haut du sondage, un tableau récapitulatif te montre tes réponses de la semaine en un coup d’œil, avec le menu quand il est rempli, et deux boutons pour te mettre présent ou absent tout le temps.',
   },
 {
     title: '6. Les onglets de la barre',
