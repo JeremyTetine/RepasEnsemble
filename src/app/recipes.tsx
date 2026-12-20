@@ -114,6 +114,10 @@ function getCategoryLabel(category: RecipeCategory) {
   return RECIPE_CATEGORIES.find(item => item.id === category)?.label || 'Autre';
 }
 
+function getCategoryEmoji(category: RecipeCategory) {
+  return category === 'starter' ? '🥗' : category === 'main' ? '🍽️' : category === 'dessert' ? '🍰' : category === 'breakfast' ? '🥐' : category === 'side' ? '🥔' : '📖';
+}
+
 export default function RecipesScreen() {
   const { currentMember, authUserId } = useCurrentMember();
   const familyId = currentMember?.familyId;
@@ -819,6 +823,7 @@ const kcalValue = kcalPerPortion.trim() === '' ? null : Number(kcalPerPortion);
             ))
           )}
           <Text style={styles.sectionTitle}>Carnet de recettes</Text>
+          <Text style={styles.hint}>{recipes.length} recette{recipes.length > 1 ? 's' : ''} · clique sur une recette pour voir ses détails</Text>
           <TextInput
             style={styles.searchInput}
             value={search}
@@ -869,81 +874,40 @@ const kcalValue = kcalPerPortion.trim() === '' ? null : Number(kcalPerPortion);
           ) : visibleRecipes.length === 0 ? (
             <Text style={styles.message}>Aucune recette ne correspond à la recherche.</Text>
           ) : (
-            visibleRecipes.map(recipe => (
-              <View key={recipe.id} style={styles.card}>
-                <View style={styles.recipeHeading}>
-                  <Text style={styles.cardTitle}>{recipe.name}</Text>
-                  <Text
-                    style={[
-                      styles.badge,
-                      recipe.verified ? styles.verified : styles.unverified,
-                    ]}
-                  >
-                    {recipe.verified ? 'Vérifiée' : 'À vérifier'}
-                  </Text>
+RECIPE_CATEGORIES.map(categorie => {
+              const listeCategorie = visibleRecipes.filter(recipe => recipe.category === categorie.id);
+              if (listeCategorie.length === 0) return null;
+              return (
+                <View key={categorie.id}>
+                  <Text style={styles.recipeSectionTitle}>{getCategoryEmoji(categorie.id)} {categorie.label} · {listeCategorie.length}</Text>
+                  {listeCategorie.map(recipe => (
+                    <View key={recipe.id} style={styles.recipeRow}>
+                      <Text style={styles.recipeEmoji}>{getCategoryEmoji(recipe.category)}</Text>
+                      <Pressable accessibilityRole='button' onPress={() => setSelectedRecipe(recipe)} style={styles.recipeRowMain}>
+                        <Text style={styles.recipeRowTitle}>{recipe.name}{recipe.verified ? ' ✓' : ''}</Text>
+                        <Text style={styles.recipeRowMeta}>
+                          {recipe.base_servings} portions
+                          {recipe.kcal_per_portion !== null ? ' · ⚖️ ' + formatEnergy(recipe.kcal_per_portion) : ''}
+                          {recipe.prep_minutes !== null || recipe.cook_minutes !== null ? ' · ⏱️ ' + ((recipe.prep_minutes || 0) + (recipe.cook_minutes || 0)) + ' min' : ''}
+                          {recipe.nutrition_tags.length > 0 ? ' · ' + recipe.nutrition_tags.map(getNutritionTagLabel).join(' · ') : ''}
+                        </Text>
+                      </Pressable>
+                      {canEditRecipe(recipe) ? (
+                        <Pressable accessibilityRole='button' accessibilityLabel={'Modifier ' + recipe.name} onPress={() => editRecipe(recipe)} style={styles.recipeRowAction}>
+                          <Text style={styles.recipeRowActionText}>✏️</Text>
+                        </Pressable>
+                      ) : null}
+                      {isAdmin ? (
+                        <Pressable accessibilityRole='button' accessibilityLabel={'Supprimer ' + recipe.name} onPress={() => confirmDeleteRecipe(recipe)} style={styles.recipeRowAction}>
+                          <Text style={styles.recipeRowActionText}>🗑️</Text>
+                        </Pressable>
+                      ) : null}
+                      <Text style={styles.recipeChevron}>›</Text>
+                    </View>
+                  ))}
                 </View>
-                <Text style={styles.categoryLabel}>
-                  {getCategoryLabel(recipe.category)}
-                </Text>
-                {recipe.photo_url ? (
-                  <Image
-                    source={{ uri: recipe.photo_url }}
-                    style={styles.recipeThumbnail}
-                    contentFit="cover"
-                  />
-                ) : null}
-                <Text style={styles.message}>
-                  {recipe.base_servings} portions
-                  {recipe.prep_minutes !== null
-                    ? ` · préparation ${recipe.prep_minutes} min`
-                    : ''}
-                  {recipe.cook_minutes !== null
-                    ? ` · cuisson ${recipe.cook_minutes} min`
-                    : ''}
-                </Text>
-{recipe.kcal_per_portion !== null || recipe.nutrition_tags.length > 0 ? (
-                  <Text style={styles.message}>
-                    {recipe.kcal_per_portion !== null
-                      ? '⚖️ ' + formatEnergy(recipe.kcal_per_portion) + ' par portion'
-                      : ''}
-                    {recipe.kcal_per_portion !== null && recipe.nutrition_tags.length > 0 ? ' · ' : ''}
-                    {recipe.nutrition_tags.map(getNutritionTagLabel).join(' · ')}
-                  </Text>
-                ) : null}
-                {recipe.description ? (
-                  <Text numberOfLines={3} style={styles.message}>
-                    {recipe.description}
-                  </Text>
-                ) : null}
-                <View style={styles.buttonRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setSelectedRecipe(recipe)}
-                    style={styles.secondaryButton}
-                  >
-                    <Text style={styles.secondaryButtonText}>Détails</Text>
-                  </Pressable>
-                  {canEditRecipe(recipe) ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => editRecipe(recipe)}
-                      style={styles.secondaryButton}
-                    >
-                      <Text style={styles.secondaryButtonText}>Modifier</Text>
-                    </Pressable>
-                  ) : null}
-                  {isAdmin ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => confirmDeleteRecipe(recipe)}
-                      style={styles.deleteButton}
-                    >
-                      <Text style={styles.deleteButtonText}>Supprimer</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            ))
+              );
+            })
           )}
 
           {isAdmin ? (
@@ -1214,6 +1178,15 @@ const styles = StyleSheet.create({
   buttonRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   cancelButton: { padding: 12, marginTop: 14 },
   cancelText: { color: '#D64541', fontWeight: '700' },
+recipeSectionTitle: { color: '#24507E', fontSize: 16, fontWeight: '800', marginTop: 18, marginBottom: 8 },
+  recipeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EAF4EC', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, marginTop: 8 },
+  recipeEmoji: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#DFF2E4', textAlign: 'center', lineHeight: 38, fontSize: 19, overflow: 'hidden' },
+  recipeRowMain: { flex: 1 },
+  recipeRowTitle: { color: '#24352B', fontSize: 15, fontWeight: '800' },
+  recipeRowMeta: { color: '#78847B', fontSize: 12, marginTop: 2 },
+  recipeRowAction: { padding: 6 },
+  recipeRowActionText: { fontSize: 16 },
+  recipeChevron: { color: '#3A7BD5', fontSize: 22, fontWeight: '800' },
   recipeHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
