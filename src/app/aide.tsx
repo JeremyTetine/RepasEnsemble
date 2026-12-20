@@ -43,6 +43,10 @@ const SECTIONS = [
     title: '10. Les fonctions cachées, pour les curieux',
     body: '🤫 Le dimanche soir après 18 h, un message secret apparaît sous le sondage. 🌙 Sur la carte mentale, clique 2 fois sur « Retour au sondage » pour le mode nuit étoilé, clique sur le logo central pour le mot de la famille, et découvre en bas le compteur de repas ensemble et les badges de ta famille. 👨‍🍳 Dans Recettes, tape « surprise » dans la recherche pour la recette du chef.',
   },
+  {
+    title: '11. L’équilibre des menus en kcal et kJ',
+    body: '⚖️ Dans Recettes, tu peux indiquer les kcal par portion d’une recette et ses étiquettes d’équilibre : légumes, protéine, féculent, poisson, viande, végétarien, dessert. La conversion en kJ est automatique. Dans Mon compte, tu peux renseigner ton besoin journalier, il reste privé et ta famille ne le voit pas. Sur le Sondage, la carte « Équilibre de la semaine » montre chaque repas affecté à une recette, son énergie, son pourcentage de ton besoin, les étiquettes de la semaine et des conseils pour varier. Repères indicatifs, pas un avis médical.',
+  },
 ];
 
 export default function AideScreen() {
