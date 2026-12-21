@@ -25,7 +25,7 @@ const SECTIONS = [
   },
 {
     title: '6. Les onglets de la barre',
-    body: 'Le site a deux modes, comme deux sites en un. Mode Repas : Sondage, Historique, Calendrier, Famille. Mode Recettes : Recettes, Courses, Stock, Famille. Le bouton en haut de la barre bascule d\'un mode à l\'autre, et le site retient ton mode sur ton appareil. L\'administrateur attribue les roles dans Famille : Membre Repas, Membre Recettes, Membre complet ou Invite.',
+    body: 'Le site a deux modes, comme deux sites en un. Mode Repas : Sondage, Historique, Calendrier, Famille. Mode Recettes : Recettes, Courses, Stock, Famille. Le bouton en haut de la barre bascule d\'un mode à l\'autre, et le site retient ton mode sur ton appareil. L\'administrateur attribue les roles dans Famille : Membre Repas, Membre Recettes, Membre complet ou Invite. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies.',
   },
   {
     title: '7. Le menu sur téléphone',

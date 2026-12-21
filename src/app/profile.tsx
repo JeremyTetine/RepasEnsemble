@@ -16,6 +16,7 @@ export default function ProfileScreen() {
   const [dailyKcal, setDailyKcal] = useState('');
   const [preferredUnit, setPreferredUnit] = useState<'kcal' | 'kj' | 'both'>('both');
   const [nutritionMessage, setNutritionMessage] = useState('');
+  const [notifMessage, setNotifMessage] = useState('');
   useEffect(() => {
     let mounted = true;
     async function load() {
@@ -53,7 +54,37 @@ async function saveNutritionSettings() {
     setNutritionMessage(error ? 'Enregistrement impossible, réessaie.' : 'Besoin enregistré. Il reste privé, ta famille ne le voit pas.');
   }
 
-  async function deleteAccount() {
+  async function activerNotifications() {
+    try {
+      if (!authUserId) { setNotifMessage('Reconnecte-toi pour activer les notifications.'); return; }
+      if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        setNotifMessage('Notifications non disponibles sur cet appareil. Sur iPhone, installe d abord le site sur ton ecran d accueil.');
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') { setNotifMessage('Notifications refusees. Tu peux les autoriser dans les reglages du navigateur.'); return; }
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      const clePublique = 'BFKr-7xWZqPXuR4TWPD6h_mqWz4oVX03Rlbcbin6KifMSj7cd2QF83OTpmsQFXagOGWr6LG9nLyFA04Au-pTD-A';
+      const padding = '='.repeat((4 - (clePublique.length % 4)) % 4);
+      const base64 = (clePublique + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = window.atob(base64);
+      const cle = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) cle[i] = raw.charCodeAt(i);
+      const abonnement = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
+      const json = abonnement.toJSON();
+      const { error } = await supabase.from('push_subscriptions').upsert({
+        user_id: authUserId,
+        endpoint: json.endpoint,
+        p256dh: json.keys?.p256dh,
+        auth: json.keys?.auth,
+        user_agent: navigator.userAgent,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'endpoint' });
+      setNotifMessage(error ? 'Activation impossible, reessaie.' : 'Notifications activees sur cet appareil. Rappel dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies.');
+    } catch {
+      setNotifMessage('Activation impossible sur cet appareil.');
+    }
+  }  async function deleteAccount() {
     Alert.alert(
       'Supprimer définitivement ton compte ?',
       'Cette action retire ton accès et ton membre actuel.',
@@ -174,6 +205,12 @@ async function saveNutritionSettings() {
             <Text style={styles.saveText}>Enregistrer mon besoin journalier</Text>
           </Pressable>
           {nutritionMessage ? <Text style={styles.birthMessage}>{nutritionMessage}</Text> : null}
+          <Text style={styles.label}>Notifications sur cet appareil</Text>
+          <Text style={styles.hint}>Rappel dimanche 20 h et jeudi 10 h, seulement si tes 14 reponses ne sont pas finies. Sur iPhone, installe d abord le site sur ton ecran d accueil.</Text>
+          <Pressable style={styles.saveButton} onPress={() => void activerNotifications()}>
+            <Text style={styles.saveText}>Activer les notifications</Text>
+          </Pressable>
+          {notifMessage ? <Text style={styles.birthMessage}>{notifMessage}</Text> : null}
 
         <Pressable
           style={styles.preferencesButton}
