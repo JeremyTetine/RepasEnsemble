@@ -12,6 +12,7 @@ import {
   isSurveyPeriodClosed,
 } from '@/lib/week';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { InstallPrompt } from '@/components/install-prompt';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -155,6 +156,7 @@ export default function PlanningScreen() {
   const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
   const [weekDirection, setWeekDirection] = useState<'prev' | 'next' | null>(null);
   const [flashMealKey, setFlashMealKey] = useState<string | null>(null);
+  const [recapOpen, setRecapOpen] = useState(false);
   // Jour courant dans la semaine affichée (0 = lundi), -1 si hors semaine.
   const todayIndex = (() => {
     const currentWeek = getParisWeek(now);
@@ -375,7 +377,8 @@ export default function PlanningScreen() {
 
   async function saveResponse(
     dayIndex: number,
-    mealId: string
+    mealId: string,
+    quickStatus?: Status
   ) {
     if (
       !currentMember?.familyId ||
@@ -392,11 +395,14 @@ export default function PlanningScreen() {
 
     const responseKey = `${dayIndex}-${mealId}-${currentMember.id}`;
 
-    const response = responses[responseKey] || {
+    const existing = responses[responseKey] || {
       status: 'uncertain' as Status,
       guests: 0,
       mealWish: '',
     };
+    const response = quickStatus
+      ? { ...existing, status: quickStatus }
+      : existing;
 
     const responseData = {
       family_id: currentMember.familyId,
@@ -622,6 +628,8 @@ export default function PlanningScreen() {
         </Pressable>
       </View>
 
+      <InstallPrompt />
+
       <Text style={styles.greeting}>
         Bonjour{currentMember?.name ? ` ${currentMember.name}` : ''} !
       </Text>
@@ -668,7 +676,17 @@ export default function PlanningScreen() {
       ) : null}
 
       <View style={styles.recapCard}>
-        <Text style={styles.recapTitle}>📋 Tes réponses de la semaine</Text>
+        <Pressable
+          style={styles.recapHeader}
+          onPress={() => setRecapOpen(previous => !previous)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: recapOpen }}
+        >
+          <Text style={styles.recapTitle}>📋 Tes réponses de la semaine</Text>
+          <Text style={styles.recapChevron}>{recapOpen ? '▾' : '▸'}</Text>
+        </Pressable>
+        {recapOpen ? (
+        <>
         <View style={styles.recapRow}>
           <Text style={[styles.recapCell, styles.recapDay, styles.recapHead]}>Jour</Text>
           <Text style={[styles.recapCell, styles.recapHead]}>🥗 Déjeuner</Text>
@@ -698,6 +716,8 @@ export default function PlanningScreen() {
           </Pressable>
         </View>
         <Text style={styles.recapHint}>✅ présent · ❌ absent · ❓ pas encore répondu. Réponds ou modifie en dessous, le tableau se met à jour tout seul.</Text>
+        </>
+        ) : null}
       </View>
       <Animated.View
         key={WEEK_KEY}
@@ -786,6 +806,42 @@ export default function PlanningScreen() {
                       </View>
                       <Text style={styles.chevron}>{expandedMeals[key] ? '▾' : '▸'}</Text>
                     </Pressable>
+
+                    {!expandedMeals[key] &&
+                    !surveyClosed &&
+                    (dayIndex === todayIndex || dayIndex === todayIndex + 1) ? (
+                      <View style={styles.quickPresenceRow}>
+                        {([
+                          ['present', '✅ Je suis là'],
+                          ['absent', '❌ Pas là'],
+                        ] as [Status, string][]).map(([status, label]) => (
+                          <Pressable
+                            key={status}
+                            style={[
+                              styles.quickChip,
+                              hasSavedResponse && response.status === status &&
+                                status === 'present' && styles.quickChipPresent,
+                              hasSavedResponse && response.status === status &&
+                                status === 'absent' && styles.quickChipAbsent,
+                            ]}
+                            disabled={savingKey === responseKey}
+                            onPress={() =>
+                              void saveResponse(dayIndex, meal.id, status)
+                            }
+                          >
+                            <Text
+                              style={[
+                                styles.quickChipText,
+                                hasSavedResponse && response.status === status &&
+                                  styles.quickChipTextSelected,
+                              ]}
+                            >
+                              {label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : null}
 
                     {expandedMeals[key] ? (
                     <Animated.View layout={LinearTransition.duration(250)} style={styles.mealBody}>
@@ -980,6 +1036,8 @@ function MessageSecretDimanche() {
 }
 
 const styles = StyleSheet.create({
+  recapHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  recapChevron: { color: '#6B5B45', fontSize: 16, fontWeight: '800' },
   recapCard: { backgroundColor: '#FFFFFF', borderColor: '#F3E2C4', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
@@ -1267,6 +1325,37 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
+  },
+  quickPresenceRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+  },
+  quickChip: {
+    flex: 1,
+    borderRadius: 11,
+    paddingVertical: 9,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#F0E4CE',
+  },
+  quickChipPresent: {
+    backgroundColor: '#DFF2E4',
+    borderColor: '#B9D2B4',
+  },
+  quickChipAbsent: {
+    backgroundColor: '#FDE3E1',
+    borderColor: '#F5B8B3',
+  },
+  quickChipText: {
+    color: '#6B5B45',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  quickChipTextSelected: {
+    color: '#24352B',
   },
   chevron: {
     color: '#B45309',

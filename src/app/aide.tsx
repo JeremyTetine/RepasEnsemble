@@ -17,11 +17,11 @@ const SECTIONS = [
   },
   {
     title: '4. Mets le site sur ton écran d’accueil',
-    body: 'Sur Android avec Chrome : menu ⋮ puis « Installer l’application ». Sur iPhone avec Safari : bouton Partager puis « Sur l’écran d’accueil ». Sur PC avec Edge : menu ⋯, Applications, « Installer ce site comme une application ». Tu auras une icône Repas Ensemble, comme une vraie appli.',
+    body: 'Sur Android avec Chrome : menu ⋮ puis « Installer l’application ». Sur iPhone avec Safari : bouton Partager puis « Sur l’écran d’accueil ». Sur PC avec Edge : menu ⋯, Applications, « Installer ce site comme une application ». Quand ton navigateur le permet, une carte « Installer Repas Ensemble » s’affiche toute seule sur la page de connexion et le sondage : un clic suffit. Tu auras une icône Repas Ensemble, comme une vraie appli.',
   },
   {
     title: '5. Réponds au sondage chaque semaine',
-    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. En haut du sondage, un tableau récapitulatif te montre tes réponses en un coup d\'œil, avec deux boutons pour te mettre présent ou absent tout le temps.',
+    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. Pour aujourd\'hui et demain, deux boutons « ✅ Je suis là » / « ❌ Pas là » enregistrent ta réponse en un geste, sans ouvrir la carte. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Le tableau récapitulatif de tes réponses est repliable : touche son titre pour l\'ouvrir ou le fermer.',
   },
 {
     title: '6. Les onglets de la barre',

@@ -23,6 +23,7 @@ import {
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { FoodAnimation } from '@/components/food-animation';
+import { InstallPrompt } from '@/components/install-prompt';
 import AideScreen from './aide';
 import {
   PasswordRecoveryContext,
@@ -736,12 +737,13 @@ export default function TabLayout() {
 
   async function joinFamily() {
     const token = extractInviteToken(inviteLink);
-    if (!token || !inviteFamilyName) return;
+    if (!token || !inviteFamilyName || !authUserId) return;
     try {
       setJoiningFamily(true);
       const { error } = await supabase.rpc('accept_family_invitation', { p_token: token });
       if (error) throw error;
-      setInviteMessage('Bienvenue dans la famille ' + inviteFamilyName + ' ! Recharge la page si le sondage ne s’affiche pas.');
+      await loadMember(authUserId);
+      setInviteMessage('Bienvenue dans la famille ' + inviteFamilyName + ' !');
     } catch {
       setInviteMessage('Impossible de rejoindre cette famille. Vérifie que tu es connecté avec la même adresse e-mail que l’invitation.');
     } finally {
@@ -1083,6 +1085,8 @@ export default function TabLayout() {
                 </Pressable>
               )}
             </View>
+
+            <InstallPrompt />
 
             <Text style={styles.footer}>
               Ta famille, tes repas, tes moments partagés ❤️
