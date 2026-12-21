@@ -6,6 +6,7 @@ export type FamilyMember = {
   name: string;
   role: 'admin' | 'member';
   familyId: string;
+  accessRole?: string;
 };
 
 type UserContextType = {

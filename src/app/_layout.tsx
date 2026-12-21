@@ -244,7 +244,7 @@ export default function TabLayout() {
   async function loadMember(userId: string) {
     const { data, error } = await supabase
       .from('family_members')
-      .select('id, name, role, family_id')
+      .select('id, name, role, family_id, access_role')
       .eq('auth_user_id', userId)
       .maybeSingle();
 
@@ -263,6 +263,7 @@ export default function TabLayout() {
       name: data.name,
       role: data.role === 'admin' ? 'admin' : 'member',
       familyId: data.family_id,
+      accessRole: data.access_role || 'membre_complet',
     };
     setCurrentMember(member);
     void cacheMember(member);
@@ -780,7 +781,7 @@ export default function TabLayout() {
 
       const { data: member, error: memberError } = await supabase
         .from('family_members')
-        .select('id, name, role, family_id')
+        .select('id, name, role, family_id, access_role')
         .eq('id', created.member_id)
         .maybeSingle();
 
@@ -799,6 +800,7 @@ export default function TabLayout() {
         name: familyMember.name,
         role: familyMember.role === 'admin' ? 'admin' : 'member',
         familyId: familyMember.family_id,
+        accessRole: 'admin',
       });
       try {
         await registerPushToken(familyMember.family_id, familyMember.id);
