@@ -21,11 +21,11 @@ const SECTIONS = [
   },
   {
     title: '5. Réponds au sondage chaque semaine',
-    body: 'Dans l’onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent, absent ou incertain. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Avec la flèche en haut, tu peux aussi répondre à l’avance pour les semaines suivantes. En haut du sondage, un tableau récapitulatif te montre tes réponses de la semaine en un coup d’œil, avec le menu quand il est rempli, et deux boutons pour te mettre présent ou absent tout le temps.',
+    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. En haut du sondage, un tableau récapitulatif te montre tes réponses en un coup d\'œil, avec deux boutons pour te mettre présent ou absent tout le temps.',
   },
 {
     title: '6. Les onglets de la barre',
-    body: '🍽️ Sondage : dis qui mange, déjeuner et dîner, du lundi au dimanche. 👨‍👩‍👧‍👦 Famille : les membres et leurs préférences, allergies et restrictions. 📅 Calendrier : les événements de la famille et les anniversaires. 📖 Recettes : le carnet de recettes, rangées par catégorie en liste compacte, clique sur une recette pour ses détails, avec celles que tu peux faire avec le stock. 🛒 Courses : la liste de courses de la semaine. 📦 Stock : ce qu’il reste à la maison, frigo, cellier et congélateur. 🗂️ Historique : les semaines passées et à venir en tableaux.',
+    body: 'Le site a deux modes, comme deux sites en un. Mode Repas : Sondage, Historique, Calendrier, Famille. Mode Recettes : Recettes, Courses, Stock, Famille. Le bouton en haut de la barre bascule d\'un mode à l\'autre, et le site retient ton mode sur ton appareil.',
   },
   {
     title: '7. Le menu sur téléphone',

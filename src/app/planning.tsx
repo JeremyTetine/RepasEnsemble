@@ -131,6 +131,7 @@ function formatThursdayDate(startKey: string): string {
   }).format(date);
 }
 
+// case simple repas : present, absent, invites
 export default function PlanningScreen() {
   const { currentMember } = useCurrentMember();
   const { width: windowWidth } = useWindowDimensions();
@@ -817,98 +818,8 @@ export default function PlanningScreen() {
             <Text style={styles.recapButtonText}>❌ Absent tout le temps</Text>
           </Pressable>
         </View>
-        <Text style={styles.recapHint}>✅ présent · ❌ absent · 🤔 incertain · ❓ pas encore répondu. Réponds ou modifie en dessous, le tableau se met à jour tout seul.</Text>
+        <Text style={styles.recapHint}>✅ présent · ❌ absent · ❓ pas encore répondu. Réponds ou modifie en dessous, le tableau se met à jour tout seul.</Text>
       </View>
-      <EquilibreSemaine familyId={currentMember?.familyId} weekStart={WEEK_KEY} />
-      <View style={styles.quickActions}>
-        <Pressable
-          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
-          onPress={() => router.push('/preferences')}
-        >
-          <Text style={styles.quickActionText}>Mes préférences alimentaires</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
-          onPress={() => router.push('/shopping-list')}
-        >
-          <Text style={styles.quickActionText}>Liste de courses</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
-          onPress={() => router.push('/recipes')}
-        >
-          <Text style={styles.quickActionText}>Carnet de recettes</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.quickActionButton, { minWidth: isTablet ? 140 : 120 }]}
-          onPress={() => router.push('/history')}
-        >
-          <Text style={styles.quickActionText}>Historique des repas</Text>
-        </Pressable>
-      </View>
-
-      {admin && (
-        <View style={styles.adminCard}>
-          <View style={styles.adminHeader}>
-            <Text style={styles.adminTitle}>Préférences de la famille</Text>
-          </View>
-
-          {!preferencesAvailable ? (
-            <Text style={[styles.hint, styles.adminCardHint]}>
-              Bientôt disponible.
-            </Text>
-          ) : preferencesError ? (
-            <Text style={[styles.errorText, styles.adminCardHint]}>
-              {preferencesError}
-            </Text>
-          ) : foodPreferences.length === 0 ? (
-            <Text style={[styles.hint, styles.adminCardHint]}>
-              Aucun membre n’a encore enregistré de préférence.
-            </Text>
-          ) : (
-            <View style={styles.adminCardBody}>
-              {foodPreferences.map(preference => {
-                const memberName =
-                  members.find(member => member.id === preference.member_id)?.name ||
-                  'Membre';
-
-                const details = [
-                  preference.preferences.length > 0
-                    ? `Préférences : ${preference.preferences.join(', ')}`
-                    : '',
-                  preference.allergies.length > 0
-                    ? `Allergies : ${preference.allergies.join(', ')}`
-                    : '',
-                  preference.dislikes.length > 0
-                    ? `Évite : ${preference.dislikes.join(', ')}`
-                    : '',
-                  preference.restrictions.length > 0
-                    ? `Restrictions : ${preference.restrictions.join(', ')}`
-                    : '',
-                  preference.notes || '',
-                ].filter(Boolean);
-
-                return (
-                  <View key={preference.member_id} style={styles.memberResponse}>
-                    <Text style={styles.memberResponseText}>
-                      {memberName} : {details.join(' · ') || 'Aucune précision'}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </View>
-      )}
-
-      {!mealWishesAvailable && (
-        <View style={styles.notice}>
-          <Text style={styles.noticeText}>
-            Les envies de repas arrivent bientôt.
-          </Text>
-        </View>
-      )}
-
       <View
         style={styles.weekGrid}
       >
@@ -980,7 +891,7 @@ export default function PlanningScreen() {
                         </Text>
                         <Text style={styles.mealSummary}>
                           {summary.people} {summary.people > 1 ? 'personnes confirmées' : 'personne confirmée'}
-                          {menus[key] ? ` · ${menus[key]}` : ' · plat à définir'}
+                          
                           {hasSavedResponse ? '' : ' · ta réponse est attendue'}
                         </Text>
                       </View>
@@ -995,7 +906,6 @@ export default function PlanningScreen() {
                           {([
                             ['present', 'Présent'],
                             ['absent', 'Absent'],
-                            ['uncertain', 'Incertain'],
                           ] as [Status, string][]).map(([status, label]) => (
                             <Pressable
                               key={status}
@@ -1080,26 +990,6 @@ export default function PlanningScreen() {
                       </View>
 
                       <View style={styles.mealWishSection}>
-                        <Text style={styles.sectionLabel}>Envie pour ce repas</Text>
-
-                        <TextInput
-                          style={[
-                            styles.input,
-                            !mealWishesAvailable && styles.readOnly,
-                            surveyClosed && styles.readOnly,
-                          ]}
-                          value={response.mealWish}
-                          onChangeText={mealWish =>
-                            updateResponseDraft(dayIndex, meal.id, { mealWish })
-                          }
-                          editable={mealWishesAvailable && !surveyClosed}
-                          placeholder={
-                            mealWishesAvailable
-                              ? 'Ex. : pâtes, soupe…'
-                              : 'Bientôt disponible'
-                          }
-                        />
-
                         <Pressable
                           style={[
                             styles.validateButton,
@@ -1119,94 +1009,6 @@ export default function PlanningScreen() {
                         </Pressable>
                       </View>
 
-                      <View style={styles.participationSection}>
-                        <Text style={styles.sectionLabel}>Qui vient ?</Text>
-                        <Text style={styles.participationCount}>
-                          {summary.people} {summary.people > 1 ? 'personnes confirmées' : 'personne confirmée'}
-                        </Text>
-                        {summary.uncertain > 0 && (
-                          <Text style={styles.uncertainText}>
-                            {summary.uncertain} {summary.uncertain > 1 ? 'réponses incertaines' : 'réponse incertaine'}
-                          </Text>
-                        )}
-                        {summary.absent > 0 && (
-                          <Text style={styles.absentText}>
-                            {summary.absent} {summary.absent > 1 ? 'absents' : 'absent'}
-                          </Text>
-                        )}
-                      </View>
-
-                      {admin && (
-                        <View style={styles.adminResponsesSection}>
-                          <Text style={styles.sectionLabel}>Réponses des membres</Text>
-                          {memberLoadError ? (
-                            <Text style={styles.errorText}>
-                              {memberLoadError}
-                            </Text>
-                          ) : (
-                            members.map(member => {
-                              const memberResponse = responses[`${key}-${member.id}`];
-
-                              const statusLabels: Record<Status, string> = {
-                                present: 'Présent',
-                                absent: 'Absent',
-                                uncertain: 'Incertain',
-                              };
-
-                              return (
-                                <View key={member.id} style={styles.memberResponse}>
-                                  <Text style={styles.memberResponseText}>
-                                    {member.name} : {memberResponse
-                                      ? `${statusLabels[memberResponse.status]}${memberResponse.status === 'present' && memberResponse.guests > 0 ? ` · ${memberResponse.guests} ${memberResponse.guests > 1 ? 'invités' : 'invité'}` : ''}`
-                                      : 'Sans réponse'}
-                                  </Text>
-
-                                  {memberResponse?.mealWish ? (
-                                    <Text style={styles.memberWish}>
-                                      Envie : {memberResponse.mealWish}
-                                    </Text>
-                                  ) : null}
-                                </View>
-                              );
-                            })
-                          )}
-                        </View>
-                      )}
-
-                      <View style={styles.menuSection}>
-                        <Text style={styles.sectionLabel}>Plat prévu</Text>
-                        <TextInput
-                          style={[
-                            styles.input,
-                            !admin && styles.readOnly,
-                            surveyClosed && styles.readOnly,
-                          ]}
-                          value={menus[key] || ''}
-                          editable={admin && !surveyClosed}
-                          onChangeText={value => {
-                            dirtyMenuKeys.current.add(key);
-                            setMenus(previous => ({ ...previous, [key]: value }));
-                          }}
-                          onEndEditing={() =>
-                            void saveMenu(dayIndex, meal.id, menus[key] || '')
-                          }
-                          placeholder={
-                            !admin
-                              ? 'Pas encore de plat prévu'
-                              : 'Saisir le plat prévu…'
-                          }
-                        />
-
-                        {savingKey === key && (
-                          <Text style={styles.savingText}>Sauvegarde…</Text>
-                        )}
-
-                        {!admin && (
-                          <Text style={styles.hint}>
-                            Seul l’administrateur peut modifier le menu.
-                          </Text>
-                        )}
-                      </View>
                     </View>
                     ) : null}
                   </View>
@@ -1216,16 +1018,6 @@ export default function PlanningScreen() {
           );
         })}
       </View>
-      <Pressable style={styles.helpLink} onPress={shareMenu}>
-        <Text style={styles.helpLinkText}>Partager le menu de la semaine</Text>
-      </Pressable>
-      <Pressable style={styles.helpLink} onPress={printWeek}>
-        <Text style={styles.helpLinkText}>Imprimer la semaine (PDF)</Text>
-      </Pressable>
-      {shareMessage ? <Text style={styles.shareMessage}>{shareMessage}</Text> : null}
-<Pressable style={styles.helpLink} onPress={() => router.push('/aide' as never)}>
-        <Text style={styles.helpLinkText}>Besoin d&apos;aide ? Voir le tutoriel</Text>
-      </Pressable>
       <MessageSecretDimanche />
     </ScrollView>
   );
