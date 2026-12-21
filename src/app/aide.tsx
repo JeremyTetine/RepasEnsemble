@@ -13,7 +13,7 @@ const SECTIONS = [
   },
   {
     title: '3. Invite tes proches',
-    body: 'Depuis l’écran Invitations, chaque lien actif propose « Partager… » (l’app de partage de ton téléphone), « WhatsApp » et « SMS » : un message déjà rédigé avec ton lien est envoyé en un geste. Tu peux aussi inviter par e-mail, copier le lien ou montrer le QR code. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
+    body: 'En haut de l’écran Invitations, la carte « Lien familial à partager » te donne un lien unique pour toute la famille, envoyable en un geste par WhatsApp ou SMS, ou copiable. Chaque invitation précise propose aussi « Partager… », « WhatsApp » et « SMS » : un message déjà rédigé avec ton lien est envoyé. Tu peux aussi inviter par e-mail, copier le lien ou montrer le QR code. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
   },
   {
     title: '4. Mets le site sur ton écran d’accueil',

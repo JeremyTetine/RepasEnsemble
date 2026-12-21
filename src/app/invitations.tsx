@@ -232,6 +232,55 @@ export default function InvitationsScreen() {
     }
   }
 
+  async function createGenericInvitation() {
+    if (!currentMember?.familyId) {
+      setInvitationNotice({
+        type: 'error',
+        message: 'Aucune famille active pour ce compte.',
+      });
+      return;
+    }
+
+    setCreating(true);
+    setInvitationNotice(null);
+
+    try {
+      const { data, error } = await supabase.rpc(
+        'create_family_invitation',
+        {
+          p_family_id: currentMember.familyId,
+          p_invited_email: null,
+        }
+      );
+
+      if (error) throw error;
+
+      const created = Array.isArray(data) ? data[0] : data;
+      if (
+        !created ||
+        typeof created.id !== 'string' ||
+        typeof created.token !== 'string' ||
+        !created.token
+      ) {
+        throw new Error('Invitation non créée.');
+      }
+
+      await loadInvitations();
+      setInvitationNotice({
+        type: 'success',
+        message: 'Lien familial créé. Partage-le en un geste ci-dessus.',
+      });
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Impossible de créer le lien familial.';
+      setInvitationNotice({ type: 'error', message });
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function confirmRevokeInvitation(invitation: Invitation) {
     try {
       if (!currentMember?.familyId) {
@@ -432,6 +481,28 @@ export default function InvitationsScreen() {
     }
   }
 
+  const genericInvitation = invitations.find(invitation => {
+    const expired =
+      now > 0 && new Date(invitation.expires_at).getTime() <= now;
+    return (
+      !invitation.used_at &&
+      !invitation.revoked_at &&
+      !expired &&
+      !invitation.invited_email
+    );
+  });
+
+  let genericInvitationUrl = '';
+  if (genericInvitation) {
+    try {
+      genericInvitationUrl = getFamilyInvitationUrl(
+        genericInvitation.token
+      );
+    } catch {
+      genericInvitationUrl = '';
+    }
+  }
+
   if (loading) {
     return (
       <SafeAreaView style={styles.center}>
@@ -463,6 +534,77 @@ export default function InvitationsScreen() {
         <Text style={styles.subtitle}>
           Invite les membres de ta famille par e-mail ou par QR code. Chaque lien est personnel et valable 7 jours.
         </Text>
+
+        {currentMember?.role === 'admin' ? (
+          <View style={styles.heroCard}>
+            <Text style={styles.heroTitle}>🔗 Lien familial à partager</Text>
+            <Text style={styles.heroText}>
+              Un seul lien pour toute la famille : envoie-le par WhatsApp ou
+              SMS, ou copie-le pour le coller où tu veux.
+            </Text>
+            {genericInvitation && genericInvitationUrl ? (
+              <>
+                <Text selectable style={styles.heroLink}>
+                  {genericInvitationUrl}
+                </Text>
+                <View style={styles.heroButtons}>
+                  <Pressable
+                    style={[styles.heroButton, styles.heroButtonPrimary]}
+                    disabled={sharingToken === genericInvitation.id}
+                    onPress={() =>
+                      void openChannelInvitation(genericInvitation, 'whatsapp')
+                    }
+                  >
+                    {sharingToken === genericInvitation.id ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <Text style={styles.heroButtonPrimaryText}>
+                        WhatsApp
+                      </Text>
+                    )}
+                  </Pressable>
+                  <Pressable
+                    style={styles.heroButton}
+                    disabled={sharingToken === genericInvitation.id}
+                    onPress={() => void shareInvitation(genericInvitation)}
+                  >
+                    <Text style={styles.heroButtonText}>Partager…</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.heroButton}
+                    disabled={sharingToken === genericInvitation.id}
+                    onPress={() => void copyInvitation(genericInvitation)}
+                  >
+                    <Text style={styles.heroButtonText}>Copier</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.heroButton}
+                    disabled={sharingToken === genericInvitation.id}
+                    onPress={() =>
+                      void openChannelInvitation(genericInvitation, 'sms')
+                    }
+                  >
+                    <Text style={styles.heroButtonText}>SMS</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <Pressable
+                style={[styles.heroButtonPrimary, styles.heroButtonFull]}
+                disabled={creating}
+                onPress={() => void createGenericInvitation()}
+              >
+                {creating ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.heroButtonPrimaryText}>
+                    Créer le lien familial
+                  </Text>
+                )}
+              </Pressable>
+            )}
+          </View>
+        ) : null}
 
         {currentMember?.role === 'admin' ? (
           <View style={styles.formCard}>
@@ -1033,8 +1175,69 @@ const styles = StyleSheet.create({
   shareButton: {
     backgroundColor: '#DCEEF8',
     borderWidth: 1,
-    borderColor: '#B9D2B4',
+    borderColor: '#B9D2E8',
   },
   shareText: {
     color: '#0369A1',
+  },
+  heroCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: '#0369A1',
+    padding: 18,
+    marginBottom: 18,
+  },
+  heroTitle: {
+    color: '#0369A1',
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  heroText: {
+    color: '#52606E',
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  heroLink: {
+    color: '#0369A1',
+    fontSize: 13,
+    fontWeight: '600',
+    backgroundColor: '#F2F9FC',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+  heroButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  heroButton: {
+    backgroundColor: '#F2F9FC',
+    borderWidth: 1,
+    borderColor: '#B9D2E8',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  heroButtonPrimary: {
+    backgroundColor: '#0369A1',
+    borderColor: '#0369A1',
+  },
+  heroButtonFull: {
+    alignSelf: 'stretch',
+    paddingVertical: 14,
+  },
+  heroButtonText: {
+    color: '#0369A1',
+    fontWeight: '800',
+    fontSize: 14,
+  },
+  heroButtonPrimaryText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 14,
   },});
