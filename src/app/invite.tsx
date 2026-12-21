@@ -13,6 +13,7 @@ import { getConfirmedUser } from '@/lib/auth-session';
 import { registerPushToken } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { Image } from 'expo-image';
+import { FoodAnimation } from '@/components/food-animation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -186,6 +187,7 @@ export default function InviteScreen() {
           contentFit="cover"
           transition={180}
         />
+        <FoodAnimation size={120} />
         <Text style={styles.title}>Invitation familiale</Text>
         <Text style={styles.subtitle}>
           Utilise ce lien uniquement si tu as été invité.
@@ -220,7 +222,7 @@ export default function InviteScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#FBF1E1',
     padding: 22,
     justifyContent: 'center',
   },
@@ -239,7 +241,7 @@ const styles = StyleSheet.create({
   subtitle: { color: '#78847B', marginTop: 8, marginBottom: 20 },
   notice: { color: '#D64541', lineHeight: 20, marginBottom: 16 },
   button: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#B45309',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',

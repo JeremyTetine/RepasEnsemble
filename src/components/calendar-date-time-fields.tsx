@@ -66,14 +66,14 @@ export default function CalendarDateTimeFields({
 }
 
 const styles = StyleSheet.create({
-  label: { color: '#4A6B5A', fontSize: 13, fontWeight: '700', marginTop: 14, marginBottom: 6 },
+  label: { color: '#4E6B70', fontSize: 13, fontWeight: '700', marginTop: 14, marginBottom: 6 },
   input: {
     minHeight: 48,
     justifyContent: 'center',
     backgroundColor: '#F7F8F4',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#D5EDF1',
     paddingHorizontal: 13,
     paddingVertical: 9,
     color: '#24352B',
@@ -84,5 +84,5 @@ const styles = StyleSheet.create({
   removeButton: { paddingHorizontal: 8, paddingVertical: 10 },
   removeText: { color: '#D64541', fontSize: 22, fontWeight: '700' },
   addEndButton: { flex: 1, alignItems: 'center' },
-  addEndText: { color: '#2E7D5B', fontWeight: '700' },
+  addEndText: { color: '#0F766E', fontWeight: '700' },
 });

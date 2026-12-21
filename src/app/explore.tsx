@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
+import { FoodAnimation } from '@/components/food-animation';
 import { supabase } from '@/lib/supabase';
 import { signOutCurrentSession } from '@/lib/auth-session';
 import { showLogoutFeedback } from '@/lib/logout-feedback';
@@ -156,7 +157,7 @@ export default function FamilyScreen() {
   const libellesRoles: Record<string, string> = { admin: 'Administrateur', membre_repas: 'Membre Repas', membre_recettes: 'Membre Recettes', membre_complet: 'Membre complet', invite: 'Invite' };  if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color="#2E7D5B" />
+        <ActivityIndicator size="large" color="#DB2777" />
         <Text style={styles.loadingText}>
           Chargement de la famille...
         </Text>
@@ -235,7 +236,7 @@ export default function FamilyScreen() {
 
         {members.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>🏡</Text>
+            <FoodAnimation size={110} />
             <Text style={styles.emptyTitle}>
               Ta famille t&apos;attend !
             </Text>
@@ -329,11 +330,11 @@ export default function FamilyScreen() {
 
 const styles = StyleSheet.create({
   roleChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  roleChip: { paddingVertical: 5, paddingHorizontal: 9, borderRadius: 999, backgroundColor: '#EEF4EF' },
-  roleChipSelected: { backgroundColor: '#2E7D5B' },
+  roleChip: { paddingVertical: 5, paddingHorizontal: 9, borderRadius: 999, backgroundColor: '#FBE9F0' },
+  roleChipSelected: { backgroundColor: '#DB2777' },
   roleChipText: { color: '#24352B', fontSize: 12, fontWeight: '700' },
   roleChipTextSelected: { color: '#FFFFFF' },
-  container: { flex: 1, backgroundColor: '#FFF9F2', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: '#FDF2F7', justifyContent: 'center' },
   content: {
     padding: 18,
     paddingTop: 96,
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  loadingText: { textAlign: 'center', marginTop: 12, color: '#2E7D5B' },
+  loadingText: { textAlign: 'center', marginTop: 12, color: '#DB2777' },
   eyebrow: {
     color: '#78847B',
     fontSize: 11,
@@ -369,7 +370,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#FBE9F0',
   },
   connectedText: {
     color: '#24352B',
@@ -387,30 +388,30 @@ const styles = StyleSheet.create({
   },
   logoutButtonText: { color: '#D64541', fontSize: 14, fontWeight: '800' },
   noticeCard: {
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#F8DEE9',
     borderRadius: 12,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#D7E2D5',
+    borderColor: '#EBC9D8',
   },
-  noticeText: { color: '#2E7D5B', fontSize: 13, lineHeight: 19 },
+  noticeText: { color: '#DB2777', fontSize: 13, lineHeight: 19 },
   actionCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 17,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#FBE9F0',
   },
   actionButton: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#DB2777',
     padding: 15,
     borderRadius: 12,
     alignItems: 'center',
   },
   actionButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  secondaryActionButton: { backgroundColor: '#DFF2E4', marginTop: 9 },
-  secondaryActionText: { color: '#2E7D5B' },
+  secondaryActionButton: { backgroundColor: '#F8DEE9', marginTop: 9 },
+  secondaryActionText: { color: '#DB2777' },
   listHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -426,7 +427,7 @@ const styles = StyleSheet.create({
     padding: 25,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#FBE9F0',
   },
   emptyIcon: { fontSize: 35, marginBottom: 12 },
   emptyTitle: { color: '#24352B', fontSize: 16, fontWeight: '800' },
@@ -444,17 +445,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#FBE9F0',
   },
   avatar: {
     width: 43,
     height: 43,
     borderRadius: 22,
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#F8DEE9',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: '#2E7D5B', fontSize: 18, fontWeight: '800' },
+  avatarText: { color: '#DB2777', fontSize: 18, fontWeight: '800' },
   memberInfo: { flex: 1, marginLeft: 12 },
   memberName: { color: '#24352B', fontSize: 15, fontWeight: '800' },
   memberRole: { color: '#78847B', fontSize: 12, marginTop: 4 },
@@ -469,33 +470,33 @@ const styles = StyleSheet.create({
   },
   confirmText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   cancelButton: {
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#F8DEE9',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  cancelText: { color: '#2E7D5B', fontSize: 12, fontWeight: '800' },
+  cancelText: { color: '#DB2777', fontSize: 12, fontWeight: '800' },
   table: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F8DEE9',
     borderRadius: 12,
     overflow: 'hidden',
   },
   tableRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#EAF4EC',
+    borderTopColor: '#FBE9F0',
   },
-  tableRowAlt: { backgroundColor: '#FFF9F2' },
-  tableHeaderRow: { backgroundColor: '#2E7D5B', borderTopWidth: 0 },
+  tableRowAlt: { backgroundColor: '#FDF2F7' },
+  tableHeaderRow: { backgroundColor: '#DB2777', borderTopWidth: 0 },
   headerCell: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   memberCell: { width: 150, padding: 10 },
   infoCell: {
     flex: 1,
     padding: 10,
     borderLeftWidth: 1,
-    borderLeftColor: '#EAF4EC',
+    borderLeftColor: '#FBE9F0',
     color: '#24352B',
     fontSize: 13,
     lineHeight: 18,

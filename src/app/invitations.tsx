@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -21,6 +23,11 @@ import {
   copyFamilyInvitationLink,
   getFamilyInvitationUrl,
 } from '@/lib/family-invitation-link';
+import {
+  buildFamilyInvitationShareText,
+  buildSmsInvitationUrl,
+  buildWhatsAppInvitationUrl,
+} from '@/lib/family-invitation-share';
 
 type Invitation = {
   id: string;
@@ -303,6 +310,101 @@ export default function InvitationsScreen() {
     }
   }
 
+  const [sharingToken, setSharingToken] = useState<string | null>(null);
+
+  async function shareInvitation(invitation: Invitation) {
+    setSharingToken(invitation.id);
+    setInvitationNotice(null);
+    try {
+      const message = buildFamilyInvitationShareText(invitation.token);
+      const url = getFamilyInvitationUrl(invitation.token);
+
+      if (Platform.OS === 'web') {
+        const nav = navigator as Navigator & {
+          share?: (data: { text: string; url?: string }) => Promise<void>;
+          clipboard?: { writeText?: (text: string) => Promise<void> };
+        };
+        if (nav.share) {
+          try {
+            await nav.share({ text: message, url });
+            return;
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') return;
+          }
+        }
+        if (nav.clipboard?.writeText) {
+          await nav.clipboard.writeText(message);
+          setInvitationNotice({
+            type: 'success',
+            message: 'Message copié. Colle-le dans WhatsApp ou SMS pour l’envoyer.',
+          });
+          return;
+        }
+        setInvitationNotice({
+          type: 'error',
+          message: 'Le partage n’est pas disponible ici. Copie le lien ou utilise WhatsApp / SMS.',
+        });
+        return;
+      }
+
+      const result = await Share.share({ message, url });
+      if (result.action !== Share.sharedAction) return;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setInvitationNotice({
+        type: 'error',
+        message: detail
+          ? `Partage impossible : ${detail}`
+          : 'Partage impossible. Réessaie dans un instant.',
+      });
+    } finally {
+      setSharingToken(null);
+    }
+  }
+
+  function openChannelInvitation(
+    invitation: Invitation,
+    channel: 'whatsapp' | 'sms'
+  ) {
+    try {
+      const message = buildFamilyInvitationShareText(invitation.token);
+      const target =
+        channel === 'whatsapp'
+          ? buildWhatsAppInvitationUrl(message)
+          : buildSmsInvitationUrl(message);
+
+      if (Platform.OS === 'web') {
+        window.open(
+          target,
+          channel === 'whatsapp' ? '_blank' : '_self',
+          'noopener'
+        );
+        return;
+      }
+      void Linking.openURL(target).catch(error => {
+        const detail = error instanceof Error ? error.message : '';
+        setInvitationNotice({
+          type: 'error',
+          message: detail
+            ? `Impossible d’ouvrir ${
+                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
+              } : ${detail}`
+            : `Impossible d’ouvrir ${
+                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
+              }.`,
+        });
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setInvitationNotice({
+        type: 'error',
+        message: detail
+          ? `Impossible de préparer le message : ${detail}`
+          : 'Impossible de préparer le message.',
+      });
+    }
+  }
+
   function showQrCode(invitation: Invitation) {
     try {
       const url = getFamilyInvitationUrl(invitation.token);
@@ -333,7 +435,7 @@ export default function InvitationsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#2E7D5B" />
+        <ActivityIndicator size="large" color="#0369A1" />
       </SafeAreaView>
     );
   }
@@ -418,7 +520,7 @@ export default function InvitationsScreen() {
               disabled={creating}
             >
               {creating ? (
-                <ActivityIndicator color="#2E7D5B" />
+                <ActivityIndicator color="#0369A1" />
               ) : (
                 <Text style={styles.qrCreateText}>
                   + Créer une invitation par QR code
@@ -504,6 +606,36 @@ export default function InvitationsScreen() {
 
                 {active && (
                   <View style={styles.actions}>
+                    <Pressable
+                      style={[styles.actionButton, styles.shareButton]}
+                      disabled={sharingToken === invitation.id}
+                      onPress={() => void shareInvitation(invitation)}
+                    >
+                      {sharingToken === invitation.id ? (
+                        <ActivityIndicator color="#0369A1" size="small" />
+                      ) : (
+                        <Text style={[styles.actionText, styles.shareText]}>
+                          Partager…
+                        </Text>
+                      )}
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.actionButton}
+                      disabled={sharingToken === invitation.id}
+                      onPress={() => void openChannelInvitation(invitation, 'whatsapp')}
+                    >
+                      <Text style={styles.actionText}>WhatsApp</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.actionButton}
+                      disabled={sharingToken === invitation.id}
+                      onPress={() => void openChannelInvitation(invitation, 'sms')}
+                    >
+                      <Text style={styles.actionText}>SMS</Text>
+                    </Pressable>
+
                     <Pressable
                       style={styles.actionButton}
                       onPress={() => void copyInvitation(invitation)}
@@ -618,7 +750,7 @@ export default function InvitationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F2',
+    backgroundColor: '#F2F9FC',
   },
   center: {
     flex: 1,
@@ -638,7 +770,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   backText: {
-    color: '#2E7D5B',
+    color: '#0369A1',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -669,13 +801,13 @@ const styles = StyleSheet.create({
     color: '#24352B',
   },
   createButton: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#0369A1',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',
   },
   qrCreateButton: {
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#DCEEF8',
     padding: 15,
     borderRadius: 13,
     alignItems: 'center',
@@ -690,7 +822,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   qrCreateText: {
-    color: '#2E7D5B',
+    color: '#0369A1',
     fontWeight: '800',
     fontSize: 15,
   },
@@ -703,7 +835,7 @@ const styles = StyleSheet.create({
     color: '#D64541',
   },
   invitationSuccess: {
-    color: '#2E7D5B',
+    color: '#0369A1',
   },
   hint: {
     color: '#78847B',
@@ -734,7 +866,7 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   invitationType: {
-    color: '#2E7D5B',
+    color: '#0369A1',
     fontWeight: '800',
     marginBottom: 5,
   },
@@ -747,12 +879,12 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   invitationLink: {
-    color: '#2E7D5B',
+    color: '#0369A1',
     fontSize: 13,
     lineHeight: 19,
     marginTop: 12,
     padding: 10,
-    backgroundColor: '#F1F5EF',
+    backgroundColor: '#EAF4FB',
     borderRadius: 8,
   },
   actions: {
@@ -764,7 +896,7 @@ const styles = StyleSheet.create({
   actionButton: {
     flexGrow: 1,
     flexBasis: '30%',
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#DCEEF8',
     borderRadius: 10,
     padding: 11,
     alignItems: 'center',
@@ -773,7 +905,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7EAE8',
   },
   actionText: {
-    color: '#2E7D5B',
+    color: '#0369A1',
     fontWeight: '700',
   },
   revokeText: {
@@ -809,7 +941,7 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   hideQrText: {
-    color: '#2E7D5B',
+    color: '#0369A1',
     fontWeight: '700',
   },
   eyebrow: {
@@ -825,7 +957,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#E8F3FA',
   },
   sectionTitle: {
     color: '#24352B',
@@ -836,7 +968,7 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#0369A1',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -872,15 +1004,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   statusActive: {
-    backgroundColor: '#DFF2E4',
-    color: '#2E7D5B',
+    backgroundColor: '#DCEEF8',
+    color: '#0369A1',
   },
   statusInactive: {
     backgroundColor: '#EEF0EC',
     color: '#78847B',
   },
   expiry: {
-    color: '#4A6B5A',
+    color: '#52606E',
     fontSize: 13,
     fontWeight: '700',
     paddingTop: 4,
@@ -897,4 +1029,12 @@ const styles = StyleSheet.create({
     color: '#7A3B34',
     fontWeight: '700',
     marginBottom: 4,
+  },
+  shareButton: {
+    backgroundColor: '#DCEEF8',
+    borderWidth: 1,
+    borderColor: '#B9D2B4',
+  },
+  shareText: {
+    color: '#0369A1',
   },});

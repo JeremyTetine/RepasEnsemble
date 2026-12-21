@@ -248,10 +248,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#EFECE7',
   },
   burgerText: {
-    color: '#2E7D5B',
+    color: '#44403C',
     fontSize: 18,
     fontWeight: '800',
   },
@@ -278,8 +278,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modeButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-  modeButtonRecettes: { backgroundColor: '#FDEBD7' },
-  modeButtonRepas: { backgroundColor: '#DFF2E4' },
+  modeButtonRecettes: { backgroundColor: '#F8D9E4' },
+  modeButtonRepas: { backgroundColor: '#F3E2C4' },
   modeButtonText: { color: '#24352B', fontSize: 14, fontWeight: '800' },
   pressed: {
     opacity: 0.7,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
   },
   focusedButtonView: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#44403C',
   },
   focusedText: {
     fontWeight: '800',

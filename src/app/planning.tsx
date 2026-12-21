@@ -11,15 +11,29 @@ import {
   getParisWeek,
   isSurveyPeriodClosed,
 } from '@/lib/week';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  LinearTransition,
+  SlideInLeft,
+  SlideInRight,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
+  StyleProp,
   Text,
   TextInput,
   View,
+  ViewStyle,
 } from 'react-native';
 
 type Status = 'present' | 'absent' | 'uncertain';
@@ -139,6 +153,8 @@ export default function PlanningScreen() {
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [guestsText, setGuestsText] = useState<Record<string, string>>({});
   const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
+  const [weekDirection, setWeekDirection] = useState<'prev' | 'next' | null>(null);
+  const [flashMealKey, setFlashMealKey] = useState<string | null>(null);
   // Jour courant dans la semaine affichée (0 = lundi), -1 si hors semaine.
   const todayIndex = (() => {
     const currentWeek = getParisWeek(now);
@@ -160,6 +176,7 @@ export default function PlanningScreen() {
   const admin = currentMember?.role === 'admin';
 
   const previousWeek = useCallback(() => {
+    setWeekDirection('prev');
     setSelectedWeek(prev => {
       const d = new Date(prev);
       d.setUTCDate(d.getUTCDate() - 7);
@@ -168,6 +185,7 @@ export default function PlanningScreen() {
   }, []);
 
   const nextWeek = useCallback(() => {
+    setWeekDirection('next');
     setSelectedWeek(prev => {
       const d = new Date(prev);
       d.setUTCDate(d.getUTCDate() + 7);
@@ -205,6 +223,13 @@ export default function PlanningScreen() {
       },
     }));
   }
+
+  // Efface le flash de validation après l'animation.
+  useEffect(() => {
+    if (!flashMealKey) return;
+    const timer = setTimeout(() => setFlashMealKey(null), 900);
+    return () => clearTimeout(timer);
+  }, [flashMealKey]);
 
   // Rafraîchit l'heure courante sans faire dériver la semaine affichée,
   // pour que la clôture du jeudi 14 h soit prise en compte à l'écran.
@@ -397,6 +422,7 @@ export default function PlanningScreen() {
       if (error) throw error;
 
       dirtyResponseKeys.current.delete(responseKey);
+      setFlashMealKey(`${dayIndex}-${mealId}`);
       setFeedback({
         type: 'success',
         message: 'Ta réponse pour ce repas a bien été enregistrée.',
@@ -540,7 +566,7 @@ export default function PlanningScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2E7D5B" />
+        <ActivityIndicator size="large" color="#B45309" />
         <Text style={styles.loadingText}>Chargement du planning...</Text>
       </View>
     );
@@ -601,19 +627,24 @@ export default function PlanningScreen() {
       </Text>
 
       {feedback ? (
-        <Pressable
+        <Animated.View
+          entering={FadeInDown.duration(250)}
           style={[
             styles.feedback,
             feedback.type === 'success' && styles.feedbackSuccess,
             feedback.type === 'error' && styles.feedbackError,
             feedback.type === 'info' && styles.feedbackInfo,
           ]}
-          onPress={() => setFeedback(null)}
-          accessibilityLabel="Fermer le message"
         >
           <Text style={styles.feedbackText}>{feedback.message}</Text>
-          <Text style={styles.feedbackClose}>✕</Text>
-        </Pressable>
+          <Pressable
+            onPress={() => setFeedback(null)}
+            accessibilityLabel="Fermer le message"
+            hitSlop={8}
+          >
+            <Text style={styles.feedbackClose}>✕</Text>
+          </Pressable>
+        </Animated.View>
       ) : null}
 
       <View style={styles.notice}>
@@ -668,7 +699,15 @@ export default function PlanningScreen() {
         </View>
         <Text style={styles.recapHint}>✅ présent · ❌ absent · ❓ pas encore répondu. Réponds ou modifie en dessous, le tableau se met à jour tout seul.</Text>
       </View>
-      <View
+      <Animated.View
+        key={WEEK_KEY}
+        entering={
+          weekDirection === 'prev'
+            ? SlideInLeft.duration(280)
+            : weekDirection === 'next'
+              ? SlideInRight.duration(280)
+              : FadeIn.duration(300)
+        }
         style={styles.weekGrid}
       >
         {days.map((day, dayIndex) => {
@@ -677,8 +716,9 @@ export default function PlanningScreen() {
           );
 
           return (
-            <View
+            <Animated.View
               key={`${day}-${dayIndex}`}
+              entering={FadeInDown.delay(dayIndex * 70).duration(320)}
               style={[
                 styles.dayColumn,
                 dayIndex === todayIndex && styles.dayColumnToday,
@@ -708,8 +748,9 @@ export default function PlanningScreen() {
                 const hasSavedResponse = Boolean(responses[responseKey]);
 
                 return (
-                  <View
+                  <FlashableView
                     key={meal.id}
+                    flash={flashMealKey === key}
                     style={[
                       styles.mealCard,
                       {
@@ -747,7 +788,7 @@ export default function PlanningScreen() {
                     </Pressable>
 
                     {expandedMeals[key] ? (
-                    <View style={styles.mealBody}>
+                    <Animated.View layout={LinearTransition.duration(250)} style={styles.mealBody}>
                       <View style={styles.myResponseSection}>
                         <Text style={styles.sectionLabel}>Ta présence</Text>
                         <View style={styles.statusRow}>
@@ -857,15 +898,15 @@ export default function PlanningScreen() {
                         </Pressable>
                       </View>
 
-                    </View>
+                    </Animated.View>
                     ) : null}
-                  </View>
+                  </FlashableView>
                 );
               })}
-            </View>
+            </Animated.View>
           );
         })}
-      </View>
+      </Animated.View>
       <MessageSecretDimanche />
     </ScrollView>
   );
@@ -882,6 +923,35 @@ const MESSAGES_SECRET = [
 
 
 
+// Petit "pulse" de confirmation quand une réponse est enregistrée.
+function FlashableView({
+  flash,
+  style,
+  children,
+}: {
+  flash: boolean;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!flash) return;
+    scale.value = withSequence(
+      withTiming(1.04, { duration: 160 }),
+      withTiming(1, { duration: 320 })
+    );
+  }, [flash, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
+  );
+}
+
 function MessageSecretDimanche() {
   const [visible, setVisible] = useState(false);
   const maintenant = new Date();
@@ -897,23 +967,29 @@ function MessageSecretDimanche() {
       style={styles.secretBox}
     >
       <Text style={styles.secretText}>
-        {visible ? message : '🤫 Un secret du dimanche… touche pour le découvrir'}
+        {visible ? (
+          <Animated.Text entering={ZoomIn.duration(350)}>
+            {message}
+          </Animated.Text>
+        ) : (
+          '🤫 Un secret du dimanche… touche pour le découvrir'
+        )}
       </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  recapCard: { backgroundColor: '#FFFFFF', borderColor: '#DFF2E4', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
-  recapTitle: { color: '#2E7D5B', fontSize: 16, fontWeight: '800', marginBottom: 8 },
+  recapCard: { backgroundColor: '#FFFFFF', borderColor: '#F3E2C4', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
+  recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
   recapDay: { flex: 0.9, fontWeight: '700' },
-  recapHead: { color: '#4A6B5A', fontWeight: '800' },
-  recapHint: { color: '#4A6B5A', fontSize: 12, lineHeight: 17, marginTop: 8 },
+  recapHead: { color: '#6B5B45', fontWeight: '800' },
+  recapHint: { color: '#6B5B45', fontSize: 12, lineHeight: 17, marginTop: 8 },
   recapButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   recapButton: { flex: 1, minWidth: 150, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 10, alignItems: 'center' },
-  recapButtonPresent: { backgroundColor: '#DFF2E4' },
+  recapButtonPresent: { backgroundColor: '#F3E2C4' },
   recapButtonAbsent: { backgroundColor: '#FDE3E1' },
   recapButtonText: { color: '#24352B', fontWeight: '800', fontSize: 14 },
   balanceCard: { backgroundColor: '#DCEBFA', borderColor: '#3A7BD5', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
@@ -924,7 +1000,7 @@ const styles = StyleSheet.create({
   secretText: { color: '#8A2F2C', fontSize: 14, textAlign: 'center' },
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F2',
+    backgroundColor: '#FBF1E1',
   },
   content: {
     padding: 16,
@@ -942,7 +1018,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   loadingText: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontSize: 15,
     fontWeight: '600',
   },
@@ -958,7 +1034,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   retryButton: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#B45309',
     borderRadius: 11,
     paddingVertical: 12,
     paddingHorizontal: 24,
@@ -982,17 +1058,17 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F3E2C4',
     alignItems: 'center',
     justifyContent: 'center',
   },
   navButtonDisabled: {
     opacity: 0.4,
-    borderColor: '#EAF4EC',
+    borderColor: '#F0E4CE',
   },
   navButtonText: {
     fontSize: 20,
-    color: '#2E7D5B',
+    color: '#B45309',
     fontWeight: '800',
   },
   navButtonDisabledText: {
@@ -1041,7 +1117,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   feedbackSuccess: {
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#F3E2C4',
     borderColor: '#B9D2B4',
   },
   feedbackError: {
@@ -1060,17 +1136,17 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   feedbackClose: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontWeight: '800',
     fontSize: 14,
   },
   notice: {
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#F3E2C4',
     padding: 14,
     borderRadius: 13,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F3E2C4',
   },
   noticeClosed: {
     backgroundColor: '#FFF3E4',
@@ -1081,7 +1157,7 @@ const styles = StyleSheet.create({
     borderColor: '#F7E3C8',
   },
   noticeText: {
-    color: '#2E7D5B',
+    color: '#B45309',
     fontWeight: '600',
     fontSize: 13,
     lineHeight: 19,
@@ -1106,7 +1182,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F3E2C4',
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
@@ -1114,7 +1190,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   quickActionText: {
-    color: '#2E7D5B',
+    color: '#B45309',
     fontWeight: '700',
     fontSize: 12,
     textAlign: 'center',
@@ -1125,7 +1201,7 @@ const styles = StyleSheet.create({
     padding: 0,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#F0E4CE',
     elevation: 2,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -1135,7 +1211,7 @@ const styles = StyleSheet.create({
   adminHeader: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#EAF4EC',
+    borderBottomColor: '#F0E4CE',
   },
   adminTitle: {
     color: '#24352B',
@@ -1153,16 +1229,16 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#DFF2E4',
+    borderTopColor: '#F3E2C4',
   },
   memberResponse: {
-    backgroundColor: '#FFF9F2',
+    backgroundColor: '#FBF1E1',
     borderRadius: 8,
     padding: 9,
     marginTop: 6,
   },
   memberResponseText: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontSize: 12,
     lineHeight: 18,
   },
@@ -1176,7 +1252,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   dayColumnToday: {
-    borderColor: '#2E7D5B',
+    borderColor: '#B45309',
     borderWidth: 2,
   },
   dayColumnPast: {
@@ -1187,13 +1263,13 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   mealSummary: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
   },
   chevron: {
-    color: '#2E7D5B',
+    color: '#B45309',
     fontSize: 18,
     fontWeight: '800',
     paddingHorizontal: 6,
@@ -1203,7 +1279,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#F0E4CE',
     overflow: 'hidden',
     elevation: 2,
     shadowColor: '#000000',
@@ -1212,7 +1288,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   dayHeader: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#B45309',
     padding: 12,
     alignItems: 'center',
   },
@@ -1223,13 +1299,13 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   dayDate: {
-    color: '#CDEBD8',
+    color: '#F7D9AE',
     fontSize: 11,
     fontWeight: '600',
     marginTop: 2,
   },
   mealCard: {
-    backgroundColor: '#FFF9F2',
+    backgroundColor: '#FBF1E1',
     borderRadius: 14,
     padding: 14,
     margin: 12,
@@ -1277,7 +1353,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionLabel: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontSize: 11,
     fontWeight: '700',
     marginBottom: 6,
@@ -1295,11 +1371,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F3E2C4',
   },
   statusChipSelected: {
-    backgroundColor: '#2E7D5B',
-    borderColor: '#2E7D5B',
+    backgroundColor: '#B45309',
+    borderColor: '#B45309',
   },
   statusChipAbsent: {
     backgroundColor: '#D64541',
@@ -1312,7 +1388,7 @@ const styles = StyleSheet.create({
   statusChipText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#4A6B5A',
+    color: '#6B5B45',
   },
   statusChipTextSelected: {
     color: '#FFFFFF',
@@ -1332,7 +1408,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F3E2C4',
     borderRadius: 10,
     padding: 12,
     color: '#24352B',
@@ -1343,7 +1419,7 @@ const styles = StyleSheet.create({
     color: '#78847B',
   },
   validateButton: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#B45309',
     borderRadius: 11,
     padding: 14,
     alignItems: 'center',
@@ -1359,7 +1435,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   participationCount: {
-    color: '#2E7D5B',
+    color: '#B45309',
     fontWeight: '800',
     fontSize: 15,
   },
@@ -1402,11 +1478,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#F3E2C4',
     alignItems: 'center',
   },
   confirmDeleteCancelText: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1433,6 +1509,6 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   helpLink: { alignItems: 'center', paddingVertical: 18 },
-  shareMessage: { textAlign: 'center', color: '#2E7D5B', fontSize: 14, paddingBottom: 12 },
-  helpLinkText: { color: '#2E7D5B', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
+  shareMessage: { textAlign: 'center', color: '#B45309', fontSize: 14, paddingBottom: 12 },
+  helpLinkText: { color: '#B45309', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
 });

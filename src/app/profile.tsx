@@ -237,10 +237,10 @@ async function saveNutritionSettings() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8F4' },
+  container: { flex: 1, backgroundColor: '#F6F4F0' },
   content: { padding: 22, paddingBottom: 40 },
   backButton: { alignSelf: 'flex-start', marginBottom: 10 },
-  backText: { color: '#2E7D5B', fontSize: 16, fontWeight: '700' },
+  backText: { color: '#57534E', fontSize: 16, fontWeight: '700' },
   title: { color: '#24352B', fontSize: 28, fontWeight: '800' },
   banner: {
     width: '100%',
@@ -268,17 +268,17 @@ const styles = StyleSheet.create({
   },
   identifier: { fontSize: 12 },
   input: { borderWidth: 1, borderColor: '#D8E2D8', borderRadius: 10, padding: 12, marginTop: 6, fontSize: 16, color: '#24352B' },
-  saveButton: { backgroundColor: '#DFF2E4', padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 10 },
-  saveText: { color: '#2E7D5B', fontWeight: '800' },
-  birthMessage: { color: '#2E7D5B', marginTop: 8, fontSize: 14 },
+  saveButton: { backgroundColor: '#E8E4DE', padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 10 },
+  saveText: { color: '#57534E', fontWeight: '800' },
+  birthMessage: { color: '#57534E', marginTop: 8, fontSize: 14 },
   hint: { color: '#78847B', fontSize: 12, lineHeight: 18, marginTop: 4 },
   unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
-  unitChoice: { backgroundColor: '#F2F4F0', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 8 },
-  unitChoiceSelected: { backgroundColor: '#2E7D5B' },
-  unitText: { color: '#4A6B5A', fontSize: 12, fontWeight: '700' },
+  unitChoice: { backgroundColor: '#F0EDE8', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 8 },
+  unitChoiceSelected: { backgroundColor: '#57534E' },
+  unitText: { color: '#6B655C', fontSize: 12, fontWeight: '700' },
   unitTextSelected: { color: '#FFFFFF' },
   preferencesButton: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#57534E',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',

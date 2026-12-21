@@ -401,7 +401,7 @@ export default function ShoppingListScreen() {
           <Text style={styles.message}>Aucune famille associée à ce compte.</Text>
         </View>
       ) : loading ? (
-        <ActivityIndicator size="large" color="#2E7D5B" />
+        <ActivityIndicator size="large" color="#1D4ED8" />
       ) : migrationMissing ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Liste non disponible</Text>
@@ -632,17 +632,17 @@ export default function ShoppingListScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8F4' },
+  container: { flex: 1, backgroundColor: '#EEF5FE' },
   content: { padding: 20, paddingTop: 96, paddingBottom: 48 },
   back: { alignSelf: 'flex-start', marginBottom: 14 },
-  backText: { color: '#2E7D5B', fontWeight: '700' },
+  backText: { color: '#1D4ED8', fontWeight: '700' },
   title: { color: '#24352B', fontSize: 28, fontWeight: '800' },
   subtitle: { color: '#78847B', lineHeight: 20, marginTop: 8, marginBottom: 14 },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#E4EFFB',
     padding: 16,
     marginTop: 14,
   },
@@ -656,14 +656,14 @@ const styles = StyleSheet.create({
   },
   cardTitle: { color: '#24352B', fontSize: 18, fontWeight: '800', marginBottom: 8 },
   warningTitle: { color: '#8C682A', fontSize: 16, fontWeight: '800' },
-  message: { color: '#4A6B5A', lineHeight: 20, marginTop: 8 },
+  message: { color: '#44536B', lineHeight: 20, marginTop: 8 },
   error: { color: '#D64541', fontWeight: '700' },
   hint: { color: '#78847B', fontSize: 12, lineHeight: 18, marginTop: 9 },
   listRow: {
     flexDirection: 'row',
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: '#EAF4EC',
+    borderTopColor: '#E4EFFB',
     paddingVertical: 11,
     alignItems: 'center',
     flexWrap: 'wrap',
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
   itemDetails: { flex: 1, minWidth: 120 },
   ingredientName: { color: '#24352B', fontWeight: '700' },
   checkedText: { textDecorationLine: 'line-through', color: '#78847B' },
-  quantity: { color: '#2E7D5B', fontWeight: '800' },
+  quantity: { color: '#1D4ED8', fontWeight: '800' },
   checkbox: {
     width: 28,
     height: 28,
@@ -681,10 +681,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxChecked: { borderColor: '#2E7D5B', backgroundColor: '#2E7D5B' },
+  checkboxChecked: { borderColor: '#1D4ED8', backgroundColor: '#1D4ED8' },
   checkboxText: { color: '#FFFFFF', fontWeight: '800' },
   itemActions: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  itemAction: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  itemAction: { color: '#1D4ED8', fontWeight: '700', fontSize: 13 },
   cancelAction: { color: '#A44840', fontWeight: '700', fontSize: 13 },
   editFields: { flex: 1, minWidth: 200, gap: 8 },
   editQuantityRow: { flexDirection: 'row', gap: 8 },
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
     minHeight: 42,
     flex: 1,
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#D8E6FA',
     borderRadius: 9,
     paddingHorizontal: 10,
     color: '#24352B',
@@ -709,7 +709,7 @@ const styles = StyleSheet.create({
   },
   addButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#D8E6FA',
     borderRadius: 10,
     padding: 12,
     marginTop: 10,
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#1D4ED8',
     borderRadius: 11,
     padding: 12,
     marginTop: 16,
@@ -726,9 +726,9 @@ const styles = StyleSheet.create({
   buttonText: { color: '#FFFFFF', fontWeight: '800' },
   secondaryButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#D8E6FA',
     borderRadius: 11,
     padding: 12,
   },
-  secondaryButtonText: { color: '#2E7D5B', fontWeight: '700' },
+  secondaryButtonText: { color: '#1D4ED8', fontWeight: '700' },
 });

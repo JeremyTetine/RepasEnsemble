@@ -22,6 +22,7 @@ import {
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { FoodAnimation } from '@/components/food-animation';
 import AideScreen from './aide';
 import {
   PasswordRecoveryContext,
@@ -860,7 +861,7 @@ export default function TabLayout() {
           <ResetPasswordScreen />
         ) : loading || passwordRecoveryState.status === 'checking' ? (
           <View style={styles.loading}>
-            <ActivityIndicator size="large" color="#2E7D5B" />
+            <ActivityIndicator size="large" color="#B45309" />
             <Text style={styles.message}>
               Chargement...
             </Text>
@@ -876,7 +877,7 @@ export default function TabLayout() {
             contentContainerStyle={styles.loginContainer}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.logo}>🏡</Text>
+            <FoodAnimation />
             <Text style={styles.title}>Créer ta famille</Text>
             <Text style={styles.subtitle}>
               Aucun membre n’est encore associé à ce compte.
@@ -938,7 +939,7 @@ export default function TabLayout() {
             contentContainerStyle={styles.loginContainer}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.logo}>🍽️</Text>
+            <FoodAnimation />
 
             <Text style={styles.title}>
               Repas Ensemble
@@ -1099,12 +1100,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#FAF3E8',
     padding: 22,
   },
   loginContainer: {
     flexGrow: 1,
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#FAF3E8',
     padding: 22,
     justifyContent: 'center',
     alignSelf: 'center',
@@ -1135,7 +1136,7 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#EFE0C8',
   },
   heading: {
     color: '#24352B',
@@ -1144,7 +1145,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   notice: {
-    color: '#2E7D5B',
+    color: '#B45309',
     fontSize: 14,
     lineHeight: 20,
     marginBottom: 16,
@@ -1156,15 +1157,15 @@ const styles = StyleSheet.create({
     color: '#78847B',
   },
   label: {
-    color: '#4A6B5A',
+    color: '#6B5B45',
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#F3E7D2',
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#E4CFA9',
     borderRadius: 12,
     padding: 14,
     fontSize: 16,
@@ -1172,7 +1173,7 @@ const styles = StyleSheet.create({
     marginBottom: 17,
   },
   loginButton: {
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#B45309',
     padding: 16,
     borderRadius: 13,
     alignItems: 'center',
@@ -1192,7 +1193,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchAuthText: {
-    color: '#2E7D5B',
+    color: '#B45309',
     fontSize: 13,
     fontWeight: '700',
   },

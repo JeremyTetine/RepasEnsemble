@@ -13,7 +13,7 @@ const SECTIONS = [
   },
   {
     title: '3. Invite tes proches',
-    body: 'Depuis l’écran Invitations, envoie une invitation par e-mail, ou partage le lien copiable et le QR code. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
+    body: 'Depuis l’écran Invitations, chaque lien actif propose « Partager… » (l’app de partage de ton téléphone), « WhatsApp » et « SMS » : un message déjà rédigé avec ton lien est envoyé en un geste. Tu peux aussi inviter par e-mail, copier le lien ou montrer le QR code. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
   },
   {
     title: '4. Mets le site sur ton écran d’accueil',
@@ -81,16 +81,16 @@ export default function AideScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF9F2' },
+  container: { flex: 1, backgroundColor: '#F6F4F0' },
   content: { padding: 22, maxWidth: 760, width: '100%', alignSelf: 'center' },
-  title: { color: '#2E7D5B', fontSize: 28, fontWeight: '800', marginBottom: 10 },
+  title: { color: '#57534E', fontSize: 28, fontWeight: '800', marginBottom: 10 },
   intro: { color: '#4A5A4F', fontSize: 16, lineHeight: 23, marginBottom: 18 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, marginBottom: 12 },
-  cardTitle: { color: '#2E7D5B', fontSize: 18, fontWeight: '700', marginBottom: 6 },
+  cardTitle: { color: '#57534E', fontSize: 18, fontWeight: '700', marginBottom: 6 },
   cardBody: { color: '#3D4A40', fontSize: 15, lineHeight: 22 },
-  contactCard: { backgroundColor: '#2E7D5B', borderRadius: 16, padding: 18, marginBottom: 16 },
+  contactCard: { backgroundColor: '#57534E', borderRadius: 16, padding: 18, marginBottom: 16 },
   contactTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginBottom: 6 },
   contactBody: { color: '#FFFFFF', fontSize: 15, lineHeight: 22 },
-  button: { backgroundColor: '#DFF2E4', borderRadius: 13, padding: 16, alignItems: 'center', marginBottom: 24 },
-  buttonText: { color: '#2E7D5B', fontSize: 16, fontWeight: '700' },
+  button: { backgroundColor: '#E8E4DE', borderRadius: 13, padding: 16, alignItems: 'center', marginBottom: 24 },
+  buttonText: { color: '#57534E', fontSize: 16, fontWeight: '700' },
 });

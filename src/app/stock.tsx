@@ -225,7 +225,7 @@ export default function StockScreen() {
           <Text style={styles.message}>Aucune famille associée à ce compte.</Text>
         </View>
       ) : loading ? (
-        <ActivityIndicator size="large" color="#2E7D5B" />
+        <ActivityIndicator size="large" color="#6D28D9" />
       ) : error ? (
         <View style={styles.card}>
           <Text style={styles.errorText}>{error}</Text>
@@ -387,7 +387,7 @@ export default function StockScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF9F2' },
+  container: { flex: 1, backgroundColor: '#F5F1FC' },
   content: {
     padding: 18,
     paddingTop: 96,
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   back: { alignSelf: 'flex-start', marginBottom: 14 },
-  backText: { color: '#2E7D5B', fontWeight: '700' },
+  backText: { color: '#6D28D9', fontWeight: '700' },
   eyebrow: {
     color: '#78847B',
     fontSize: 11,
@@ -408,22 +408,22 @@ const styles = StyleSheet.create({
   title: { color: '#24352B', fontSize: 28, fontWeight: '800' },
   subtitle: { color: '#78847B', lineHeight: 20, marginTop: 8, marginBottom: 14 },
   noticeCard: {
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#E7DFF9',
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
   },
-  noticeText: { color: '#2E7D5B', fontWeight: '700' },
+  noticeText: { color: '#6D28D9', fontWeight: '700' },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#F0E9FB',
     padding: 14,
     marginBottom: 6,
   },
   cardTitle: { color: '#24352B', fontSize: 18, fontWeight: '800', marginBottom: 10 },
-  message: { color: '#4A6B5A', lineHeight: 20 },
+  message: { color: '#564A6E', lineHeight: 20 },
   errorText: { color: '#D64541', fontWeight: '700', marginBottom: 10 },
   locationRow: { flexDirection: 'row', gap: 8, marginBottom: 10, flexWrap: 'wrap' },
   locationChip: {
@@ -432,13 +432,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  locationChipActive: { backgroundColor: '#2E7D5B' },
-  locationChipText: { color: '#4A6B5A', fontWeight: '700' },
+  locationChipActive: { backgroundColor: '#6D28D9' },
+  locationChipText: { color: '#564A6E', fontWeight: '700' },
   locationChipTextActive: { color: '#FFFFFF' },
   input: {
     minHeight: 42,
     borderWidth: 1,
-    borderColor: '#DFF2E4',
+    borderColor: '#E7DFF9',
     borderRadius: 9,
     paddingHorizontal: 10,
     color: '#24352B',
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#6D28D9',
     borderRadius: 11,
     padding: 12,
   },
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#2E7D5B',
+    backgroundColor: '#6D28D9',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#F0E9FB',
     padding: 14,
     marginTop: 8,
   },
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EAF4EC',
+    borderColor: '#F0E9FB',
     padding: 14,
     marginTop: 8,
   },
@@ -499,17 +499,17 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 999,
-    backgroundColor: '#DFF2E4',
+    backgroundColor: '#E7DFF9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepText: { color: '#2E7D5B', fontWeight: '800', fontSize: 16 },
-  quantityText: { color: '#2E7D5B', fontWeight: '800' },
-  expiryText: { color: '#4A6B5A', fontSize: 13, fontWeight: '700' },
+  stepText: { color: '#6D28D9', fontWeight: '800', fontSize: 16 },
+  quantityText: { color: '#6D28D9', fontWeight: '800' },
+  expiryText: { color: '#564A6E', fontSize: 13, fontWeight: '700' },
   expirySoon: { color: '#B7791F' },
   expiryLate: { color: '#D64541' },
   rowActions: { flexDirection: 'row', gap: 16, marginTop: 10, flexWrap: 'wrap' },
-  restockText: { color: '#2E7D5B', fontWeight: '700', fontSize: 13 },
+  restockText: { color: '#6D28D9', fontWeight: '700', fontSize: 13 },
   deleteText: { color: '#A44840', fontWeight: '700', fontSize: 13 },
   cancelText: { color: '#78847B', fontWeight: '700', fontSize: 13 },
 });
