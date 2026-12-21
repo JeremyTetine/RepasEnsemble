@@ -81,8 +81,8 @@ async function saveNutritionSettings() {
         updated_at: new Date().toISOString(),
       }, { onConflict: 'endpoint' });
       setNotifMessage(error ? 'Activation impossible, reessaie.' : 'Notifications activees sur cet appareil. Rappel dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies.');
-    } catch {
-      setNotifMessage('Activation impossible sur cet appareil.');
+    } catch (erreur) {
+      setNotifMessage('Activation impossible : ' + (erreur instanceof Error ? erreur.name + ' ' + erreur.message : String(erreur)));
     }
   }  async function deleteAccount() {
     Alert.alert(
