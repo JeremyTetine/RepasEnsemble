@@ -11,7 +11,6 @@ import {
   getParisWeek,
   isSurveyPeriodClosed,
 } from '@/lib/week';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,7 +19,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -56,14 +54,6 @@ type FamilyMemberRow = {
   name: string;
 };
 
-type FoodPreferenceRow = {
-  member_id: string;
-  preferences: string[];
-  allergies: string[];
-  dislikes: string[];
-  restrictions: string[];
-  notes: string | null;
-};
 
 type Feedback = {
   type: 'success' | 'error' | 'info';
@@ -134,8 +124,6 @@ function formatThursdayDate(startKey: string): string {
 // case simple repas : present, absent, invites
 export default function PlanningScreen() {
   const { currentMember } = useCurrentMember();
-  const { width: windowWidth } = useWindowDimensions();
-  const isTablet = windowWidth >= 768;
 
   const [selectedWeek, setSelectedWeek] = useState<Date>(() => new Date());
   const [now, setNow] = useState<Date>(() => new Date());
@@ -147,31 +135,7 @@ export default function PlanningScreen() {
 
   const [responses, setResponses] = useState<Record<string, Response>>({});
   const [menus, setMenus] = useState<Record<string, string>>({});
-  const [shareMessage, setShareMessage] = useState('');   async function shareMenu() {     const lines = ['Menus de la semaine du ' + formatDateKey(WEEK_KEY) + ' :', ''];     days.forEach((day, dayIndex) => {       meals.forEach(meal => {         const dish = (menus[dayIndex + '-' + meal.id] || '').trim();         if (dish) lines.push(day + ' ' + meal.label.toLowerCase() + ' : ' + dish);       });     });     if (lines.length === 2) { setShareMessage('Aucun menu rempli pour cette semaine.'); return; }     const text = lines.join('\\n');     try {       if (typeof navigator !== 'undefined' && navigator.share) { await navigator.share({ text }); }       else if (typeof navigator !== 'undefined' && navigator.clipboard) { await navigator.clipboard.writeText(text); setShareMessage('Menu copié, tu peux le coller où tu veux.'); }       else { setShareMessage('Partage non disponible sur cet appareil.'); }     } catch { setShareMessage(''); }   }
-  function printWeek() {
-    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    let rows = '';
-    days.forEach((day, dayIndex) => {
-      meals.forEach(meal => {
-        const dish = (menus[dayIndex + 
-'-'
- + meal.id] || 
-''
-).trim();
-        const present = members.filter(m => { const r = responses[dayIndex + '-' + meal.id + '-' + m.id]; return r && r.status === 'present'; }).map(m => { const r = responses[dayIndex + '-' + meal.id + '-' + m.id]; return m.name + (r && r.guests > 0 ? ' +' + r.guests : ''); });
-        rows += '<tr><td>' + day + ' ' + formatDayDate(WEEK_KEY, dayIndex) + '</td><td>' + meal.label + '</td><td>' + esc(dish || '—') + '</td><td>' + esc(present.join(', ') || '—') + '</td></tr>';
-      });
-    });
-    const html = '<html><head><title>Menus de la semaine</title><style>body{font-family:sans-serif;padding:24px;color:#24352B}h1{color:#2E7D5B;font-size:22px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #D8E2D8;padding:8px;text-align:left;font-size:14px}th{background:#DFF2E4}</style></head><body><h1>Menus de la semaine du ' + formatDateKey(WEEK_KEY) + '</h1><table><tr><th>Jour</th><th>Repas</th><th>Menu</th><th>Présents</th></tr>' + rows + '</table></body></html>';
-    const w = typeof window !== 'undefined' ? window.open('', '_blank') : null;
-    if (!w) { setShareMessage('Autorise les fenêtres pop-up pour imprimer.'); return; }
-    w.document.write(html); w.document.close(); w.focus(); w.print();
-  }
   const [members, setMembers] = useState<FamilyMemberRow[]>([]);
-  const [memberLoadError, setMemberLoadError] = useState<string | null>(null);
-  const [foodPreferences, setFoodPreferences] = useState<FoodPreferenceRow[]>([]);
-  const [preferencesAvailable, setPreferencesAvailable] = useState(true);
-  const [preferencesError, setPreferencesError] = useState<string | null>(null);
   const [mealWishesAvailable, setMealWishesAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -353,39 +317,11 @@ export default function PlanningScreen() {
 
           if (membersResult.error) {
             console.error('Chargement des membres impossible', membersResult.error);
-            setMemberLoadError('La liste des membres est indisponible pour le moment.');
             setMembers([]);
           } else {
-            setMemberLoadError(null);
             setMembers((membersResult.data || []) as FamilyMemberRow[]);
           }
 
-          const preferencesResult = await supabase
-            .from('food_preferences')
-            .select('member_id, preferences, allergies, dislikes, restrictions, notes')
-            .eq('family_id', currentMember.familyId);
-
-          if (preferencesResult.error?.code === 'PGRST205') {
-            setPreferencesAvailable(false);
-            setFoodPreferences([]);
-            setPreferencesError(null);
-          } else if (preferencesResult.error) {
-            console.error('Chargement des préférences impossible', preferencesResult.error);
-            setPreferencesAvailable(true);
-            setFoodPreferences([]);
-            setPreferencesError('Les préférences sont indisponibles pour le moment.');
-          } else {
-            setPreferencesAvailable(true);
-            setPreferencesError(null);
-            setFoodPreferences(
-              (preferencesResult.data || []) as FoodPreferenceRow[]
-            );
-          }
-        } else {
-          setMembers([]);
-          setMemberLoadError(null);
-          setFoodPreferences([]);
-          setPreferencesError(null);
         }
       } catch (error) {
         console.error('Chargement du planning impossible', error);
@@ -598,73 +534,6 @@ export default function PlanningScreen() {
       setSavingKey(null);
     }
   }
-  async function saveMenu(dayIndex: number, mealId: string, dish: string) {
-    if (
-      !currentMember?.familyId ||
-      currentMember.role !== 'admin' ||
-      !isSurveySlot(dayIndex, mealId)
-    ) return;
-
-    const menuKey = `${dayIndex}-${mealId}`;
-    if ((serverMenus.current[menuKey] || '') === dish) {
-      dirtyMenuKeys.current.delete(menuKey);
-      return;
-    }
-
-    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      setFeedback({
-        type: 'info',
-        message: 'Planning clôturé : les menus de cette période ne peuvent plus être modifiés après jeudi à 14 h (heure de Paris).',
-      });
-      setMenus(previous => ({
-        ...previous,
-        [menuKey]: serverMenus.current[menuKey] || '',
-      }));
-      dirtyMenuKeys.current.delete(menuKey);
-      return;
-    }
-
-    setSavingKey(menuKey);
-    setFeedback(null);
-
-    try {
-      const { error } = await supabase
-        .from('weekly_menus')
-        .upsert(
-          {
-            family_id: currentMember.familyId,
-            week_start: WEEK_KEY,
-            day_index: dayIndex,
-            meal_id: mealId,
-            dish,
-          },
-          { onConflict: 'family_id,week_start,day_index,meal_id' }
-        );
-
-      if (error) throw error;
-
-      serverMenus.current[menuKey] = dish;
-      dirtyMenuKeys.current.delete(menuKey);
-      setFeedback({
-        type: 'success',
-        message: 'Le plat prévu a bien été enregistré.',
-      });
-    } catch (error) {
-      console.error('Enregistrement du plat impossible', error);
-      setMenus(previous => ({
-        ...previous,
-        [menuKey]: serverMenus.current[menuKey] || '',
-      }));
-      dirtyMenuKeys.current.delete(menuKey);
-      setFeedback({
-        type: 'error',
-        message: 'Impossible d’enregistrer le plat. Vérifie ta connexion, puis réessaie.',
-      });
-    } finally {
-      setSavingKey(null);
-    }
-  }
-
   function buildMealSummary(dayIndex: number, mealId: string) {
     const key = `${dayIndex}-${mealId}`;
     const people = Object.entries(responses)
@@ -1049,101 +918,6 @@ const ETIQUETTES_EQUILIBRE: Record<string, string> = {
   vegetarien: '🌱 Végétarien',
   dessert: '🍰 Dessert',
 };
-
-function EquilibreSemaine({ familyId, weekStart }: { familyId?: string; weekStart: string }) {
-  const [repas, setRepas] = useState<EquilibreRepas[]>([]);
-  const [dailyKcal, setDailyKcal] = useState<number | null>(null);
-  const [preferredUnit, setPreferredUnit] = useState('both');
-
-  useEffect(() => {
-    if (!familyId) return;
-    let annule = false;
-    async function charger() {
-      const [affectations, recettes, reglages] = await Promise.all([
-        supabase.from('weekly_meal_recipes').select('day_index, meal_id, recipe_id').eq('family_id', familyId).eq('week_start', weekStart),
-        supabase.from('family_recipes').select('id, name, kcal_per_portion, nutrition_tags').eq('family_id', familyId),
-        supabase.from('user_nutrition_settings').select('daily_kcal, preferred_unit').maybeSingle(),
-      ]);
-      if (annule) return;
-      const parId = new Map((recettes.data || []).map(recette => [recette.id, recette]));
-      setRepas(
-        (affectations.data || [])
-          .map(affectation => {
-            const recette = parId.get(affectation.recipe_id);
-            return recette
-              ? {
-                  dayIndex: affectation.day_index,
-                  mealId: affectation.meal_id,
-                  name: recette.name,
-                  kcal: recette.kcal_per_portion,
-                  tags: recette.nutrition_tags || [],
-                }
-              : null;
-          })
-          .filter((item): item is EquilibreRepas => item !== null)
-          .sort((a, b) => a.dayIndex - b.dayIndex || a.mealId.localeCompare(b.mealId))
-      );
-      setDailyKcal(reglages.data?.daily_kcal ?? null);
-      setPreferredUnit(reglages.data?.preferred_unit || 'both');
-    }
-    void charger();
-    return () => { annule = true; };
-  }, [familyId, weekStart]);
-
-  function energie(kcal: number) {
-    const kj = Math.round((kcal * 4.184) / 10) * 10;
-    if (preferredUnit === 'kcal') return kcal + ' kcal';
-    if (preferredUnit === 'kj') return kj + ' kJ';
-    return kcal + ' kcal · ' + kj + ' kJ';
-  }
-
-  function repere(kcal: number) {
-    if (!dailyKcal) return '';
-    const pourcentage = Math.round((kcal / dailyKcal) * 100);
-    const mot = pourcentage < 20 ? 'repas léger' : pourcentage <= 35 ? 'repas équilibré en quantité' : pourcentage <= 45 ? 'repas copieux' : 'repas très copieux';
-    return ' · ' + pourcentage + ' % de ton besoin · ' + mot;
-  }
-
-  const compteEtiquettes = repas.reduce<Record<string, number>>((compte, item) => {
-    item.tags.forEach(tag => { compte[tag] = (compte[tag] || 0) + 1; });
-    return compte;
-  }, {});
-  const conseils: string[] = [];
-  if (repas.length > 0 && !compteEtiquettes.legumes) conseils.push('Aucun repas avec légumes pour le moment, pense à en ajouter un.');
-  if (repas.length >= 4 && !compteEtiquettes.poisson && !compteEtiquettes.vegetarien) conseils.push('Ni poisson ni plat végétarien cette semaine, une idée pour varier ?');
-  if (dailyKcal && repas.filter(item => item.kcal !== null && item.kcal / dailyKcal > 0.35).length >= 3) conseils.push('Plusieurs repas copieux pour ton besoin, un repas plus léger équilibrerait la semaine.');
-
-  return (
-    <View style={styles.balanceCard}>
-      <Text style={styles.balanceTitle}>⚖️ Équilibre de la semaine</Text>
-      {repas.length === 0 ? (
-        <Text style={styles.balanceText}>
-          Affecte des recettes aux repas dans Recettes, rubrique « Recette par repas », et renseigne leurs kcal et étiquettes pour voir l’équilibre ici.
-        </Text>
-      ) : (
-        <>
-          {repas.map(item => (
-            <Text key={item.dayIndex + '-' + item.mealId} style={styles.balanceText}>
-              {days[item.dayIndex]} {item.mealId === 'lunch' ? 'déjeuner' : item.mealId === 'dinner' ? 'dîner' : item.mealId} : {item.name}
-              {item.kcal !== null ? ' — ' + energie(item.kcal) + ' par portion' + repere(item.kcal) : ' — kcal non renseignées, estimation incomplète'}
-              {item.tags.length > 0 ? ' · ' + item.tags.map(tag => ETIQUETTES_EQUILIBRE[tag] || tag).join(' · ') : ''}
-            </Text>
-          ))}
-          <Text style={styles.balanceText}>
-            Étiquettes de la semaine : {Object.keys(ETIQUETTES_EQUILIBRE).map(tag => (ETIQUETTES_EQUILIBRE[tag] || tag) + ' × ' + (compteEtiquettes[tag] || 0)).join(' · ')}
-          </Text>
-          {conseils.map(conseil => (
-            <Text key={conseil} style={styles.balanceAdvice}>💡 {conseil}</Text>
-          ))}
-          {!dailyKcal ? (
-            <Text style={styles.balanceText}>Renseigne ton besoin journalier privé dans Mon compte pour voir chaque repas en pourcentage de ta journée.</Text>
-          ) : null}
-          <Text style={styles.balanceText}>Repères indicatifs, pas un avis médical. Le petit-déjeuner et les collations ne sont pas comptés.</Text>
-        </>
-      )}
-    </View>
-  );
-}
 
 function MessageSecretDimanche() {
   const [visible, setVisible] = useState(false);
