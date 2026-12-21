@@ -5,10 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "repasensemble",
+    "scheme": "RepasEnsemble",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.repasensemble.app",
+      "bundleIdentifier": "com.RepasEnsemble.app",
       "buildNumber": "1",
       "supportsTablet": false,
       "associatedDomains": [],
