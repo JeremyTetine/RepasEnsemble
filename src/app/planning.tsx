@@ -49,10 +49,6 @@ type WeeklyMenuRow = {
   dish: string;
 };
 
-type FamilyMemberRow = {
-  id: string;
-  name: string;
-};
 
 
 type Feedback = {
@@ -135,7 +131,6 @@ export default function PlanningScreen() {
 
   const [responses, setResponses] = useState<Record<string, Response>>({});
   const [menus, setMenus] = useState<Record<string, string>>({});
-  const [members, setMembers] = useState<FamilyMemberRow[]>([]);
   const [mealWishesAvailable, setMealWishesAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -223,7 +218,6 @@ export default function PlanningScreen() {
       if (!currentMember?.familyId) {
         setResponses({});
         setMenus({});
-        setMembers([]);
         setLoading(false);
         return;
       }
@@ -308,21 +302,6 @@ export default function PlanningScreen() {
           return merged;
         });
 
-        if (admin) {
-          const membersResult = await supabase
-            .from('family_members')
-            .select('id, name')
-            .eq('family_id', currentMember.familyId)
-            .order('name');
-
-          if (membersResult.error) {
-            console.error('Chargement des membres impossible', membersResult.error);
-            setMembers([]);
-          } else {
-            setMembers((membersResult.data || []) as FamilyMemberRow[]);
-          }
-
-        }
       } catch (error) {
         console.error('Chargement du planning impossible', error);
         setLoadError('Impossible de charger le planning. Vérifie ta connexion, puis réessaie.');
@@ -901,23 +880,7 @@ const MESSAGES_SECRET = [
   '🎉 Semaine terminée, place aux bons repas de la semaine qui vient.',
 ];
 
-type EquilibreRepas = {
-  dayIndex: number;
-  mealId: string;
-  name: string;
-  kcal: number | null;
-  tags: string[];
-};
 
-const ETIQUETTES_EQUILIBRE: Record<string, string> = {
-  legumes: '🥦 Légumes',
-  proteine: '💪 Protéine',
-  feculent: '🍞 Féculent',
-  poisson: '🐟 Poisson',
-  viande: '🥩 Viande',
-  vegetarien: '🌱 Végétarien',
-  dessert: '🍰 Dessert',
-};
 
 function MessageSecretDimanche() {
   const [visible, setVisible] = useState(false);
