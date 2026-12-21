@@ -30,15 +30,24 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 // déclarés en déclencheurs masqués pour rester navigables par les
 // boutons du planning ; sans déclaration, router.push est inerte.
 export default function AppTabs() {
+  const [modeRecettes, setModeRecettes] = useState<boolean>(() => {
+    try { return typeof window !== 'undefined' && window.localStorage.getItem('repas-ensemble-mode') === 'recettes'; } catch { return false; }
+  });
+  function basculerMode() {
+    const prochain = !modeRecettes;
+    setModeRecettes(prochain);
+    try { window.localStorage.setItem('repas-ensemble-mode', prochain ? 'recettes' : 'repas'); } catch {}
+    router.push((prochain ? '/recipes' : '/') as never);
+  }
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
-        <CustomTabList>
+        <CustomTabList modeRecettes={modeRecettes} onBasculerMode={basculerMode}>
           <TabTrigger name="home" href="/" asChild>
-            <TabButton>Sondage</TabButton>
+            {modeRecettes ? <HiddenTabButton>Sondage</HiddenTabButton> : <TabButton>Sondage</TabButton>}
           </TabTrigger>
           {isPhone ? (
             <TabTrigger name="explore" href="/explore" asChild>
@@ -50,19 +59,19 @@ export default function AppTabs() {
             </TabTrigger>
           )}
           <TabTrigger name="calendar" href="/calendar" asChild>
-            <TabButton>Calendrier</TabButton>
+            {modeRecettes ? <HiddenTabButton>Calendrier</HiddenTabButton> : <TabButton>Calendrier</TabButton>}
           </TabTrigger>
           <TabTrigger name="recipes" href="/recipes" asChild>
-            <TabButton>Recettes</TabButton>
+            {modeRecettes ? <TabButton>Recettes</TabButton> : <HiddenTabButton>Recettes</HiddenTabButton>}
           </TabTrigger>
           <TabTrigger name="shopping-list" href="/shopping-list" asChild>
-            <TabButton>Courses</TabButton>
+            {modeRecettes ? <TabButton>Courses</TabButton> : <HiddenTabButton>Courses</HiddenTabButton>}
           </TabTrigger>
           <TabTrigger name="stock" href={'/stock' as never} asChild>
-            <TabButton>Stock</TabButton>
+            {modeRecettes ? <TabButton>Stock</TabButton> : <HiddenTabButton>Stock</HiddenTabButton>}
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
-            <TabButton>Historique</TabButton>
+            {modeRecettes ? <HiddenTabButton>Historique</HiddenTabButton> : <TabButton>Historique</TabButton>}
           </TabTrigger>
           <TabTrigger name="aide" href={'/aide' as never} asChild>
             <HiddenTabButton>Aide</HiddenTabButton>
@@ -140,7 +149,7 @@ export function HiddenTabButton({
   );
 }
 
-export function CustomTabList(props: TabListProps) {
+export function CustomTabList(props: TabListProps & { modeRecettes?: boolean; onBasculerMode?: () => void }) {
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -154,7 +163,10 @@ export function CustomTabList(props: TabListProps) {
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
         <Pressable accessibilityRole="button" accessibilityLabel="Voir la carte mentale du site" onPress={() => router.push('/carte' as never)} style={styles.brandText}>
-          <ThemedText type="smallBold">🍽️ Repas Ensemble</ThemedText>
+          <ThemedText type="smallBold">{props.modeRecettes ? "📖 Recettes Ensemble" : "🍽️ Repas Ensemble"}</ThemedText>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Basculer de mode" onPress={props.onBasculerMode} style={[styles.modeButton, props.modeRecettes ? styles.modeButtonRepas : styles.modeButtonRecettes]}>
+          <Text style={styles.modeButtonText}>{props.modeRecettes ? "⇄ Repas" : "⇄ Recettes"}</Text>
         </Pressable>
 
         {isPhone ? (
@@ -260,6 +272,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
+  modeButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
+  modeButtonRecettes: { backgroundColor: '#FDEBD7' },
+  modeButtonRepas: { backgroundColor: '#DFF2E4' },
+  modeButtonText: { color: '#24352B', fontSize: 14, fontWeight: '800' },
   pressed: {
     opacity: 0.7,
   },
