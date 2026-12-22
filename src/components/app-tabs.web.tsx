@@ -7,9 +7,9 @@ import {
   TabTriggerSlotProps,
 } from 'expo-router/ui';
 import { router } from 'expo-router';
-import { useCurrentMember } from '@/contexts/UserContext';
 import { useState } from 'react';
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,28 +31,15 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 // déclarés en déclencheurs masqués pour rester navigables par les
 // boutons du planning ; sans déclaration, router.push est inerte.
 export default function AppTabs() {
-  const [modeChoisi, setModeRecettes] = useState<boolean>(() => {
-    try { return typeof window !== 'undefined' && window.localStorage.getItem('repas-ensemble-mode') === 'recettes'; } catch { return false; }
-  });
-  const { currentMember } = useCurrentMember();
-  const roleAcces = currentMember?.accessRole || 'membre_complet';
-  const modeVerrouille = roleAcces === 'membre_repas' || roleAcces === 'membre_recettes';
-  const modeRecettes = roleAcces === 'membre_recettes' ? true : roleAcces === 'membre_repas' ? false : modeChoisi;
-  function basculerMode() {
-    const prochain = !modeRecettes;
-    setModeRecettes(prochain);
-    try { window.localStorage.setItem('repas-ensemble-mode', prochain ? 'recettes' : 'repas'); } catch {}
-    router.push((prochain ? '/recipes' : '/') as never);
-  }
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
-        <CustomTabList modeRecettes={modeRecettes} onBasculerMode={basculerMode} verrouille={modeVerrouille}>
+        <CustomTabList>
           <TabTrigger name="home" href="/" asChild>
-            {modeRecettes ? <HiddenTabButton>Sondage</HiddenTabButton> : <TabButton>Sondage</TabButton>}
+            <TabButton>Sondage</TabButton>
           </TabTrigger>
           {isPhone ? (
             <TabTrigger name="explore" href="/explore" asChild>
@@ -64,19 +51,22 @@ export default function AppTabs() {
             </TabTrigger>
           )}
           <TabTrigger name="calendar" href="/calendar" asChild>
-            {modeRecettes ? <HiddenTabButton>Calendrier</HiddenTabButton> : <TabButton>Calendrier</TabButton>}
-          </TabTrigger>
-          <TabTrigger name="recipes" href="/recipes" asChild>
-            {modeRecettes ? <TabButton>Recettes</TabButton> : <HiddenTabButton>Recettes</HiddenTabButton>}
+            <TabButton>Calendrier</TabButton>
           </TabTrigger>
           <TabTrigger name="shopping-list" href="/shopping-list" asChild>
-            {modeRecettes ? <TabButton>Courses</TabButton> : <HiddenTabButton>Courses</HiddenTabButton>}
+            <TabButton>Courses</TabButton>
           </TabTrigger>
           <TabTrigger name="stock" href={'/stock' as never} asChild>
-            {modeRecettes ? <TabButton>Stock</TabButton> : <HiddenTabButton>Stock</HiddenTabButton>}
+            <TabButton>Stock</TabButton>
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
-            {modeRecettes ? <HiddenTabButton>Historique</HiddenTabButton> : <TabButton>Historique</TabButton>}
+            <TabButton>Historique</TabButton>
+          </TabTrigger>
+          {/* Recettes familiales : route conservée (bouton admin des
+              courses) mais retirée de la barre — les recettes
+              personnelles vivent sur Recettes Ensemble. */}
+          <TabTrigger name="recipes" href="/recipes" asChild>
+            <HiddenTabButton>Recettes</HiddenTabButton>
           </TabTrigger>
           <TabTrigger name="aide" href={'/aide' as never} asChild>
             <HiddenTabButton>Aide</HiddenTabButton>
@@ -154,7 +144,7 @@ export function HiddenTabButton({
   );
 }
 
-export function CustomTabList(props: TabListProps & { modeRecettes?: boolean; onBasculerMode?: () => void; verrouille?: boolean }) {
+export function CustomTabList(props: TabListProps) {
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -168,11 +158,11 @@ export function CustomTabList(props: TabListProps & { modeRecettes?: boolean; on
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
         <Pressable accessibilityRole="button" accessibilityLabel="Voir la carte mentale du site" onPress={() => router.push('/carte' as never)} style={styles.brandText}>
-          <ThemedText type="smallBold">{props.modeRecettes ? "📖 Recettes Ensemble" : "🍽️ Repas Ensemble"}</ThemedText>
+          <ThemedText type="smallBold">🍽️ Repas Ensemble</ThemedText>
         </Pressable>
-        {!props.verrouille ? (<Pressable accessibilityRole="button" accessibilityLabel="Basculer de mode" onPress={props.onBasculerMode} style={[styles.modeButton, props.modeRecettes ? styles.modeButtonRepas : styles.modeButtonRecettes]}>
-          <Text style={styles.modeButtonText}>{props.modeRecettes ? "⇄ Repas" : "⇄ Recettes"}</Text>
-        </Pressable>) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir Recettes Ensemble" onPress={() => void Linking.openURL('https://recettesensemble.expo.app')} style={[styles.modeButton, styles.modeButtonRecettes]}>
+          <Text style={styles.modeButtonText}>📖 Recettes</Text>
+        </Pressable>
 
         {isPhone ? (
           <>

@@ -62,13 +62,10 @@ export default function AppTabs() {
         }}
       />
 
-      <Tabs.Screen
-        name="recipes"
-        options={{
-          title: 'Recettes',
-          tabBarIcon: () => <Text style={{ fontSize: 20 }}>📖</Text>,
-        }}
-      />
+      {/* Recettes familiales : route conservée (bouton admin des
+          courses) mais retirée de la barre — les recettes
+          personnelles vivent sur Recettes Ensemble. */}
+      <Tabs.Screen name="recipes" options={{ href: null }} />
 
       <Tabs.Screen
         name="shopping-list"
