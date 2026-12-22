@@ -181,7 +181,7 @@ export default function HistoryScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#57534E" />
+          <ActivityIndicator size="large" color="#A16207" />
           <Text style={styles.loadingText}>Chargement de l&apos;historique...</Text>
         </View>
       </SafeAreaView>
@@ -345,7 +345,7 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F4F0' },
+  container: { flex: 1, backgroundColor: '#FBF6E9' },
   content: {
     padding: 18,
     paddingTop: 96,
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F6F4F0',
+    backgroundColor: '#FBF6E9',
     gap: 10,
   },
   loadingText: { color: '#78847B' },
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#EFECE7',
+    borderColor: '#F0E4C8',
   },
   weekTitle: {
     color: '#24352B',
@@ -392,18 +392,18 @@ const styles = StyleSheet.create({
   weekMeta: { color: '#78847B', fontSize: 12, marginTop: 5, marginBottom: 10 },
   table: {
     borderWidth: 1,
-    borderColor: '#E8E4DE',
+    borderColor: '#F3E7C8',
     borderRadius: 12,
     overflow: 'hidden',
   },
   tableRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#EFECE7',
+    borderTopColor: '#F0E4C8',
   },
-  tableRowAlt: { backgroundColor: '#F6F4F0' },
+  tableRowAlt: { backgroundColor: '#F7EFD8' },
   tableHeaderRow: {
-    backgroundColor: '#57534E',
+    backgroundColor: '#A16207',
     borderTopWidth: 0,
   },
   headerCell: {
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   dayCell: {
     width: 92,
     padding: 10,
-    color: '#57534E',
+    color: '#A16207',
     fontSize: 12,
     fontWeight: '800',
     textTransform: 'capitalize',
@@ -423,17 +423,17 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 10,
     borderLeftWidth: 1,
-    borderLeftColor: '#EFECE7',
+    borderLeftColor: '#F0E4C8',
   },
   mealDish: { color: '#24352B', fontSize: 14, fontWeight: '700' },
   mealPeople: { color: '#78847B', fontSize: 12, marginTop: 3 },
   mealEmpty: { color: '#B9C4B9', fontSize: 14 },
-  mealNames: { color: '#57534E', fontSize: 12, marginTop: 3 },
+  mealNames: { color: '#A16207', fontSize: 12, marginTop: 3 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#EFECE7',
+    borderColor: '#F0E4C8',
     padding: 17,
   },
   emptyTitle: { color: '#24352B', fontWeight: '800' },
@@ -451,11 +451,11 @@ const styles = StyleSheet.create({
   retryText: { color: '#9B453E', fontWeight: '800' },
   backButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#E8E4DE',
+    backgroundColor: '#F3E7C8',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     marginTop: 6,
   },
-  backButtonText: { color: '#57534E', fontWeight: '700' },
+  backButtonText: { color: '#A16207', fontWeight: '700' },
 });

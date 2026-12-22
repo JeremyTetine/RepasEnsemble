@@ -55,7 +55,7 @@ const BRANCHES: Branche[] = [
   {
     titre: '🗂️ L’historique',
     texte: 'Semaines passées et à venir en tableaux, avec les dates, pour prévoir les proportions.',
-    couleur: '#57534E',
+    couleur: '#A16207',
     fond: '#E8E4DE',
     fleche: '↙',
   },
