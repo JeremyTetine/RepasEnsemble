@@ -16,7 +16,6 @@ import { InstallPrompt } from '@/components/install-prompt';
 import Animated, {
   FadeIn,
   FadeInDown,
-  LinearTransition,
   SlideInLeft,
   SlideInRight,
   useAnimatedStyle,
@@ -181,7 +180,6 @@ export default function PlanningScreen() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [guestsText, setGuestsText] = useState<Record<string, string>>({});
-  const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
   const [weekDirection, setWeekDirection] = useState<'prev' | 'next' | null>(null);
   const [flashMealKey, setFlashMealKey] = useState<string | null>(null);
   const [recapOpen, setRecapOpen] = useState(false);
@@ -986,18 +984,7 @@ export default function PlanningScreen() {
                       },
                     ]}
                   >
-                    <Pressable
-                      style={styles.mealCardHeader}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: Boolean(expandedMeals[key]) }}
-                      accessibilityLabel={`${meal.label} du ${day}, ${expandedMeals[key] ? 'refermer' : 'déplier'}`}
-                      onPress={() =>
-                        setExpandedMeals(previous => ({
-                          ...previous,
-                          [key]: !previous[key],
-                        }))
-                      }
-                    >
+                    <View style={styles.mealCardHeader}>
                       <Text style={[styles.mealEmoji, { color: meal.accentColor }]}>
                         {meal.emoji}
                       </Text>
@@ -1011,10 +998,9 @@ export default function PlanningScreen() {
                           {hasSavedResponse ? '' : ' · ta réponse est attendue'}
                         </Text>
                       </View>
-                      <Text style={styles.chevron}>{expandedMeals[key] ? '▾' : '▸'}</Text>
-                    </Pressable>
+                    </View>
 
-                    {!expandedMeals[key] && !surveyClosed ? (
+                    {!surveyClosed ? (
                       <View style={styles.quickPresenceRow}>
                         {([
                           ['present', todayIndex >= 0 && dayIndex <= todayIndex + 1 ? '✅ Je suis là' : '✅ Présent'],
@@ -1048,88 +1034,49 @@ export default function PlanningScreen() {
                       </View>
                     ) : null}
 
-                    {expandedMeals[key] ? (
-                    <Animated.View layout={LinearTransition.duration(250)} style={styles.mealBody}>
-                      <View style={styles.myResponseSection}>
-                        <Text style={styles.sectionLabel}>Ta présence</Text>
-                        <View style={styles.statusRow}>
-                          {([
-                            ['present', 'Présent'],
-                            ['absent', 'Absent'],
-                          ] as [Status, string][]).map(([status, label]) => (
-                            <Pressable
-                              key={status}
-                              style={[
-                                styles.statusChip,
-                                (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) &&
-                                  response.status === status && styles.statusChipSelected,
-                                (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) &&
-                                  response.status === status &&
-                                  status === 'absent' && styles.statusChipAbsent,
-                                (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) &&
-                                  response.status === status &&
-                                  status === 'uncertain' && styles.statusChipUncertain,
-                              ]}
-                              disabled={surveyClosed || savingKey === responseKey}
-                              onPress={() =>
-                                updateResponseDraft(dayIndex, meal.id, { status })
-                              }
-                            >
-                              <Text style={[styles.statusChipText, (hasSavedResponse || dirtyResponseKeys.current.has(responseKey)) && response.status === status && styles.statusChipTextSelected]}>
-                                {label}
-                              </Text>
-                            </Pressable>
-                          ))}
-                        </View>
-
-                        <View style={styles.guestsSection}>
-                          <Text style={styles.sectionLabel}>Invités supplémentaires</Text>
-                          {dayLabels.length > 0 && (response.guests || 0) === 0 ? (
-                            <Text style={styles.eventGuestsHint}>
-                              🎉 {dayLabels.join(' · ')} : pense aux invités de l’événement.
-                            </Text>
-                          ) : null}
-                          <TextInput
-                            style={styles.input}
-                            value={guestsText[responseKey] ?? String(response.guests)}
-                            keyboardType="number-pad"
-                            onChangeText={value => {
-                              const sanitized = value.replace(/[^0-9]/g, '');
-                              setGuestsText(previous => ({
-                                ...previous,
-                                [responseKey]: sanitized,
-                              }));
-                              updateResponseDraft(dayIndex, meal.id, {
-                                guests: Number(sanitized) || 0,
-                              });
-                            }}
-                            editable={!surveyClosed && savingKey !== responseKey}
-                            placeholder="0"
-                          />
-                        </View>
-
-                        {hasSavedResponse && !surveyClosed && (
+                    <View style={styles.mealExtras}>
+                      {dayLabels.length > 0 && (response.guests || 0) === 0 ? (
+                        <Text style={styles.eventGuestsHint}>
+                          🎉 {dayLabels.join(' · ')} : pense aux invités de l’événement.
+                        </Text>
+                      ) : null}
+                      <View style={styles.mealExtrasRow}>
+                        <Text style={styles.extrasLabel}>Invités</Text>
+                        <TextInput
+                          style={styles.extrasGuestsInput}
+                          value={guestsText[responseKey] ?? String(response.guests)}
+                          keyboardType="number-pad"
+                          onChangeText={value => {
+                            const sanitized = value.replace(/[^0-9]/g, '');
+                            setGuestsText(previous => ({
+                              ...previous,
+                              [responseKey]: sanitized,
+                            }));
+                            updateResponseDraft(dayIndex, meal.id, {
+                              guests: Number(sanitized) || 0,
+                            });
+                          }}
+                          onEndEditing={() => void saveResponse(dayIndex, meal.id)}
+                          editable={!surveyClosed && savingKey !== responseKey}
+                          placeholder="0"
+                        />
+                        {hasSavedResponse && !surveyClosed ? (
                           confirmDeleteKey === responseKey ? (
-                            <View style={styles.confirmDeleteRow}>
-                              <Text style={styles.confirmDeleteText}>
-                                Supprimer ta réponse pour ce repas ?
-                              </Text>
-                              <View style={styles.confirmDeleteButtons}>
-                                <Pressable
-                                  style={styles.confirmDeleteCancel}
-                                  disabled={savingKey === responseKey}
-                                  onPress={() => setConfirmDeleteKey(null)}
-                                >
-                                  <Text style={styles.confirmDeleteCancelText}>Annuler</Text>
-                                </Pressable>
-                                <Pressable
-                                  style={styles.confirmDeleteConfirm}
-                                  disabled={savingKey === responseKey}
-                                  onPress={() => void deleteResponse(dayIndex, meal.id)}
-                                >
-                                  <Text style={styles.confirmDeleteConfirmText}>Supprimer</Text>
-                                </Pressable>
-                              </View>
+                            <View style={styles.confirmDeleteButtons}>
+                              <Pressable
+                                style={styles.confirmDeleteCancel}
+                                disabled={savingKey === responseKey}
+                                onPress={() => setConfirmDeleteKey(null)}
+                              >
+                                <Text style={styles.confirmDeleteCancelText}>Annuler</Text>
+                              </Pressable>
+                              <Pressable
+                                style={styles.confirmDeleteConfirm}
+                                disabled={savingKey === responseKey}
+                                onPress={() => void deleteResponse(dayIndex, meal.id)}
+                              >
+                                <Text style={styles.confirmDeleteConfirmText}>Supprimer</Text>
+                              </Pressable>
                             </View>
                           ) : (
                             <Pressable
@@ -1137,35 +1084,18 @@ export default function PlanningScreen() {
                               onPress={() => setConfirmDeleteKey(responseKey)}
                             >
                               <Text style={styles.deleteResponseText}>
-                                Supprimer ma réponse
+                                Effacer
                               </Text>
                             </Pressable>
                           )
-                        )}
+                        ) : null}
                       </View>
-
-                      <View style={styles.mealWishSection}>
-                        <Pressable
-                          style={[
-                            styles.validateButton,
-                            savingKey === responseKey && styles.validateButtonDisabled,
-                            surveyClosed && styles.validateButtonDisabled,
-                          ]}
-                          disabled={surveyClosed || savingKey === responseKey}
-                          onPress={() => void saveResponse(dayIndex, meal.id)}
-                        >
-                          {savingKey === responseKey ? (
-                            <ActivityIndicator color="#FFFFFF" size="small" />
-                          ) : (
-                            <Text style={styles.validateButtonText}>
-                              Valider ma réponse
-                            </Text>
-                          )}
-                        </Pressable>
-                      </View>
-
-                    </Animated.View>
-                    ) : null}
+                      {hasSavedResponse && !surveyClosed && confirmDeleteKey === responseKey ? (
+                        <Text style={styles.confirmDeleteText}>
+                          Supprimer ta réponse pour ce repas ?
+                        </Text>
+                      ) : null}
+                    </View>
                   </FlashableView>
                 );
               })}
@@ -1650,6 +1580,32 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '800',
+  },
+  mealExtras: {
+    marginTop: 10,
+    gap: 6,
+  },
+  mealExtrasRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  extrasLabel: {
+    color: '#6B5B45',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  extrasGuestsInput: {
+    width: 52,
+    borderWidth: 1,
+    borderColor: '#D8E2D8',
+    borderRadius: 9,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    fontSize: 14,
+    color: '#24352B',
+    backgroundColor: '#FFFFFF',
+    textAlign: 'center',
   },
   mealBody: {
     gap: 10,
