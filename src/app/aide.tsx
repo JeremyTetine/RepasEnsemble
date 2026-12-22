@@ -9,7 +9,7 @@ const SECTIONS = [
   },
   {
     title: '2. Crée ta famille, ou rejoins celle d’un proche',
-    body: 'Une fois connecté, crée ta famille : tu en deviens l’administrateur. L’écran te propose deux étapes : « 1 · Crée ta famille » pour choisir le nom du foyer, ou « 2 · Ou rejoins une famille » si un proche t’a envoyé un lien d’invitation — colle-le dans le champ prévu, vérifie-le, puis rejoins. Tu peux aussi cliquer directement sur le lien reçu.',
+    body: 'Une fois connecté, crée ta famille : tu en deviens l’administrateur. L’écran te propose deux étapes : « 1 · Crée ta famille » pour choisir le nom du foyer, ou « 2 · Ou rejoins une famille » si un proche t’a envoyé un lien d’invitation — colle-le dans le champ prévu, vérifie-le, puis rejoins. Tu peux aussi cliquer directement sur le lien reçu. Après la création, un écran de bienvenue te propose d’inviter tes proches par WhatsApp en un geste, ou d’explorer l’app d’abord.',
   },
   {
     title: '3. Invite tes proches',

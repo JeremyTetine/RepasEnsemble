@@ -13,6 +13,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -40,6 +41,11 @@ import {
   signUpForManualLogin,
 } from '@/lib/auth-session';
 import { authStorage } from '@/lib/auth-storage';
+import {
+  buildFamilyInvitationMessage,
+  buildWhatsAppInvitationUrl,
+} from '@/lib/family-invitation-share';
+import { getFamilyInvitationUrl } from '@/lib/family-invitation-link';
 import { registerPushToken } from '@/lib/notifications';
 import {
   establishPasswordRecoverySession,
@@ -154,6 +160,9 @@ export default function TabLayout() {
   const [inviteMessage, setInviteMessage] = useState('');
   const [joiningFamily, setJoiningFamily] = useState(false);
   const [creatingFamily, setCreatingFamily] = useState(false);
+  const [familyJustCreated, setFamilyJustCreated] = useState(false);
+  const [createdFamilyName, setCreatedFamilyName] = useState('');
+  const [invitingFirstMembers, setInvitingFirstMembers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] =
@@ -811,6 +820,8 @@ export default function TabLayout() {
       } catch {
         // Les notifications push sont optionnelles sur le web.
       }
+      setCreatedFamilyName(cleanName);
+      setFamilyJustCreated(true);
       setFamilyName('');
     } catch (error: unknown) {
       const detail =
@@ -828,6 +839,82 @@ export default function TabLayout() {
       });
     } finally {
       setCreatingFamily(false);
+    }
+  }
+
+  async function inviteFirstMembers(channel: 'whatsapp' | 'share') {
+    if (!currentMember?.familyId) return;
+    setInvitingFirstMembers(true);
+    setNotice(null);
+    try {
+      const { data, error } = await supabase.rpc(
+        'create_family_invitation',
+        {
+          p_family_id: currentMember.familyId,
+          p_invited_email: null,
+        }
+      );
+      if (error) throw error;
+      const created = Array.isArray(data) ? data[0] : data;
+      if (!created?.token) throw new Error('Invitation non créée.');
+
+      const url = getFamilyInvitationUrl(created.token);
+      const message = buildFamilyInvitationMessage(url);
+
+      if (channel === 'share') {
+        if (Platform.OS === 'web') {
+          const nav = navigator as Navigator & {
+            share?: (data: { text: string; url?: string }) => Promise<void>;
+            clipboard?: { writeText?: (text: string) => Promise<void> };
+          };
+          if (nav.share) {
+            try {
+              await nav.share({ text: message, url });
+              return;
+            } catch (shareError) {
+              if (
+                shareError instanceof Error &&
+                shareError.name === 'AbortError'
+              ) {
+                return;
+              }
+            }
+          }
+          if (nav.clipboard?.writeText) {
+            await nav.clipboard.writeText(message);
+            setNotice({
+              type: 'success',
+              message:
+                'Message copié. Colle-le dans WhatsApp ou SMS pour l’envoyer.',
+            });
+            return;
+          }
+          setNotice({
+            type: 'info',
+            message:
+              'Le partage n’est pas disponible ici. Utilise le bouton WhatsApp.',
+          });
+          return;
+        }
+        const result = await Share.share({ message, url });
+        if (result.action === Share.sharedAction) return;
+        return;
+      }
+
+      const target = buildWhatsAppInvitationUrl(message);
+      if (Platform.OS === 'web') {
+        window.open(target, '_blank', 'noopener');
+        return;
+      }
+      await Linking.openURL(target);
+    } catch {
+      setNotice({
+        type: 'error',
+        message:
+          'Invitation impossible pour le moment. Tu pourras inviter depuis l’onglet Famille.',
+      });
+    } finally {
+      setInvitingFirstMembers(false);
     }
   }
 
@@ -872,9 +959,75 @@ export default function TabLayout() {
         ) : pathname === '/aide' && !currentMember ? (
           <AideScreen />
         ) : currentMember ? (
-          <AppErrorBoundary>
-            <AppTabs />
-          </AppErrorBoundary>
+          familyJustCreated ? (
+            <ScrollView
+              contentContainerStyle={styles.loginContainer}
+              keyboardShouldPersistTaps="handled"
+            >
+              <FoodAnimation />
+              <Text style={styles.title}>C’est parti ! 🎉</Text>
+              <Text style={styles.subtitle}>
+                {createdFamilyName
+                  ? `${createdFamilyName} est créée.`
+                  : 'Ta famille est créée.'}{' '}
+                Voici comment démarrer en 3 gestes :
+              </Text>
+
+              <View style={styles.card}>
+                {[
+                  ['✅', 'Réponds au sondage de la semaine', 'dis qui mange, quand'],
+                  ['🔗', 'Invite tes proches', 'WhatsApp ou SMS en 1 geste'],
+                  ['🍽️', 'Choisis les menus ensemble', 'et la liste de courses se fait toute seule'],
+                ].map(([emoji, step, detail]) => (
+                  <View key={step} style={styles.welcomeStep}>
+                    <Text style={styles.welcomeStepEmoji}>{emoji}</Text>
+                    <View style={styles.welcomeStepText}>
+                      <Text style={styles.welcomeStepTitle}>{step}</Text>
+                      <Text style={styles.welcomeStepDetail}>{detail}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {noticeElement}
+
+              <Pressable
+                style={[
+                  styles.loginButton,
+                  invitingFirstMembers && styles.disabledButton,
+                ]}
+                onPress={() => void inviteFirstMembers('whatsapp')}
+                disabled={invitingFirstMembers}
+              >
+                {invitingFirstMembers ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.loginButtonText}>
+                    Inviter par WhatsApp
+                  </Text>
+                )}
+              </Pressable>
+              <Pressable
+                style={styles.secondaryActionButton}
+                onPress={() => void inviteFirstMembers('share')}
+                disabled={invitingFirstMembers}
+              >
+                <Text style={styles.secondaryActionText}>Partager autrement…</Text>
+              </Pressable>
+              <Pressable
+                style={styles.backToLogin}
+                onPress={() => setFamilyJustCreated(false)}
+              >
+                <Text style={styles.backToLoginText}>
+                  Explorer l’app d’abord
+                </Text>
+              </Pressable>
+            </ScrollView>
+          ) : (
+            <AppErrorBoundary>
+              <AppTabs />
+            </AppErrorBoundary>
+          )
         ) : authUserId ? (
           <ScrollView
             contentContainerStyle={styles.loginContainer}
@@ -1333,6 +1486,29 @@ const styles = StyleSheet.create({
     color: '#B45309',
     fontSize: 14,
     fontWeight: '700',
+  },
+  welcomeStep: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 8,
+  },
+  welcomeStepEmoji: {
+    fontSize: 20,
+  },
+  welcomeStepText: {
+    flex: 1,
+  },
+  welcomeStepTitle: {
+    color: '#24352B',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  welcomeStepDetail: {
+    color: '#78847B',
+    fontSize: 13,
+    marginTop: 2,
+    lineHeight: 18,
   },
   subtitle: {
     color: '#78847B',
