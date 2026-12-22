@@ -53,6 +53,10 @@ import {
   getPasswordRecoveryRedirectUrl,
   parsePasswordRecoveryCallback,
 } from '@/lib/password-recovery';
+import {
+  consumeWebOAuthCallback,
+  signInWithGoogle,
+} from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
 import ResetPasswordScreen from './reset-password';
 
@@ -62,6 +66,21 @@ type Notice = {
   type: 'success' | 'error' | 'info';
   message: string;
 } | null;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// Force du mot de passe : 0 = vide, 1 = faible, 2 = correct, 3 = fort.
+function passwordStrength(value: string): 0 | 1 | 2 | 3 {
+  if (!value) return 0;
+  if (value.length < 8) return 1;
+  const hasLetter = /[a-zA-ZÀ-ÿ]/.test(value);
+  const hasDigit = /\d/.test(value);
+  if (value.length >= 12 || (hasLetter && hasDigit)) return 3;
+  return 2;
+}
+
+const STRENGTH_LABELS = ['', 'Faible', 'Correct', 'Fort'];
+const STRENGTH_COLORS = ['', '#D64541', '#C98A1B', '#166534'];
 
 // Sur le web, Alert.alert n'affiche rien : on montre les erreurs dans
 // l'interface à la place, et ce filet de sécurité évite la page blanche
@@ -179,6 +198,9 @@ export default function TabLayout() {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'Repas Ensemble';
     }
+    // Retour du consentement Google : crée la session si l'URL
+    // contient les tokens OAuth.
+    void consumeWebOAuthCallback();
   }, []);
 
   function getAuthErrorMessage(error: any, action: 'login' | 'signup' | 'reset') {
@@ -594,6 +616,14 @@ export default function TabLayout() {
       return;
     }
 
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      setNotice({
+        type: 'error',
+        message: 'Cette adresse e-mail n’est pas valide.',
+      });
+      return;
+    }
+
     try {
       setConnecting(true);
       setNotice(null);
@@ -651,6 +681,14 @@ export default function TabLayout() {
       return;
     }
 
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      setNotice({
+        type: 'error',
+        message: 'Cette adresse e-mail n’est pas valide.',
+      });
+      return;
+    }
+
     if (password.length < 6) {
       setNotice({
         type: 'error',
@@ -696,6 +734,28 @@ export default function TabLayout() {
       setPassword('');
     } finally {
       signupSessionPending.current = false;
+      setConnecting(false);
+    }
+  }
+
+  async function loginWithGoogle() {
+    try {
+      setConnecting(true);
+      setNotice(null);
+      const result = await signInWithGoogle();
+      if (!result.ok) {
+        setConnecting(false);
+        if (result.message) {
+          setNotice({ type: 'error', message: result.message });
+        }
+      }
+      // Sur le web, ok === true signifie que le navigateur part
+      // vers Google : on garde le spinner le temps de la redirection.
+    } catch {
+      setNotice({
+        type: 'error',
+        message: 'Impossible de lancer la connexion Google. Réessaie.',
+      });
       setConnecting(false);
     }
   }
@@ -1183,6 +1243,7 @@ export default function TabLayout() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="email"
+                textContentType="emailAddress"
               />
 
               <Text style={styles.label}>
@@ -1199,6 +1260,13 @@ export default function TabLayout() {
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoComplete="password"
+                  textContentType={
+                    authMode === 'signup' ? 'newPassword' : 'password'
+                  }
+                  returnKeyType="go"
+                  onSubmitEditing={() =>
+                    void (authMode === 'login' ? login() : signup())
+                  }
                 />
                 <Pressable
                   style={styles.passwordToggle}
@@ -1212,6 +1280,30 @@ export default function TabLayout() {
                   </Text>
                 </Pressable>
               </View>
+
+              {authMode === 'signup' && password.length > 0 && (
+                <View style={styles.strengthRow}>
+                  {[1, 2, 3].map(level => (
+                    <View
+                      key={level}
+                      style={[
+                        styles.strengthBar,
+                        {
+                          backgroundColor:
+                            passwordStrength(password) >= level
+                              ? STRENGTH_COLORS[
+                                  passwordStrength(password)
+                                ]
+                              : '#E4CFA9',
+                        },
+                      ]}
+                    />
+                  ))}
+                  <Text style={styles.strengthText}>
+                    {STRENGTH_LABELS[passwordStrength(password)]}
+                  </Text>
+                </View>
+              )}
 
               <Pressable
                 style={[
@@ -1229,6 +1321,32 @@ export default function TabLayout() {
                       ? 'Se connecter'
                       : 'Créer mon compte'}
                   </Text>
+                )}
+              </Pressable>
+
+              <View style={styles.oauthDivider}>
+                <View style={styles.oauthDividerLine} />
+                <Text style={styles.oauthDividerText}>ou</Text>
+                <View style={styles.oauthDividerLine} />
+              </View>
+
+              <Pressable
+                style={[
+                  styles.oauthButton,
+                  connecting && styles.disabledButton,
+                ]}
+                onPress={() => void loginWithGoogle()}
+                disabled={connecting}
+              >
+                {connecting ? (
+                  <ActivityIndicator color="#B45309" />
+                ) : (
+                  <>
+                    <Text style={styles.oauthGoogleBadge}>G</Text>
+                    <Text style={styles.oauthButtonText}>
+                      Continuer avec Google
+                    </Text>
+                  </>
                 )}
               </Pressable>
 
@@ -1394,6 +1512,62 @@ const styles = StyleSheet.create({
   },
   passwordToggleText: {
     fontSize: 18,
+  },
+  strengthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: -8,
+    marginBottom: 14,
+  },
+  strengthBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+  },
+  strengthText: {
+    color: '#78847B',
+    fontSize: 11,
+    fontWeight: '700',
+    marginLeft: 6,
+  },
+  oauthDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 14,
+    gap: 10,
+  },
+  oauthDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#EFE0C8',
+  },
+  oauthDividerText: {
+    color: '#9AA79D',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  oauthButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E4CFA9',
+    borderRadius: 13,
+    paddingVertical: 13,
+    gap: 10,
+    marginBottom: 6,
+  },
+  oauthGoogleBadge: {
+    color: '#4285F4',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  oauthButtonText: {
+    color: '#24352B',
+    fontSize: 15,
+    fontWeight: '800',
   },
   inviteDivider: {
     flexDirection: 'row',
