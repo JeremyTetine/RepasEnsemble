@@ -1234,7 +1234,7 @@ export default function TabLayout() {
 
               {authMode === 'signup' && (
                 <Text style={styles.subtitle}>
-                  Après la création de ton compte, connecte-toi directement avec ton adresse e-mail et ton mot de passe.
+                  Après la création de ton compte, tu recevras un e-mail de confirmation, pense a regarder tes courriers indesirables (spams).
                 </Text>
               )}
               <Pressable
