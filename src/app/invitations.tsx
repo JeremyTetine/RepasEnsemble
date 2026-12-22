@@ -81,9 +81,14 @@ export default function InvitationsScreen() {
       const message =
         error instanceof Error
           ? error.message
-          : 'Impossible de charger les invitations.';
+          : typeof error === 'object' &&
+              error !== null &&
+              'message' in error &&
+              typeof error.message === 'string'
+            ? error.message
+            : 'Impossible de charger les invitations.';
 
-      setInvitationNotice({ type: 'error', message: 'Impossible de charger les invitations.' });
+      setInvitationNotice({ type: 'error', message });
     } finally {
       setLoading(false);
     }
@@ -274,7 +279,12 @@ export default function InvitationsScreen() {
       const message =
         error instanceof Error
           ? error.message
-          : 'Impossible de créer le lien familial.';
+          : typeof error === 'object' &&
+              error !== null &&
+              'message' in error &&
+              typeof error.message === 'string'
+            ? error.message
+            : 'Impossible de créer le lien familial.';
       setInvitationNotice({ type: 'error', message });
     } finally {
       setCreating(false);
