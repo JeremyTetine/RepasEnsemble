@@ -142,6 +142,7 @@ export default function TabLayout() {
   const [email, setEmail] = useState('');
   const pathname = usePathname();
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [authMode, setAuthMode] =
     useState<'login' | 'signup'>('login');
@@ -882,11 +883,22 @@ export default function TabLayout() {
             <FoodAnimation />
             <Text style={styles.title}>Créer ta famille</Text>
             <Text style={styles.subtitle}>
-              Aucun membre n’est encore associé à ce compte.
+              {name ? `Bienvenue ${name} ! ` : ''}
+              Donne un nom à ton foyer pour commencer.
             </Text>
+
+            {noticeElement}
+
             <View style={styles.card}>
-              <Text style={styles.heading}>Nom de la famille</Text>
-              {noticeElement}
+              <View style={styles.stepHeader}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>1</Text>
+                </View>
+                <Text style={styles.stepTitle}>Crée ta famille</Text>
+              </View>
+              <Text style={styles.helperText}>
+                Ce nom est visible par tes proches, par exemple dans les menus partagés.
+              </Text>
               <TextInput
                 style={styles.input}
                 value={familyName}
@@ -894,6 +906,7 @@ export default function TabLayout() {
                 placeholder="Exemple : Famille Martin"
                 placeholderTextColor="#9AA79D"
                 autoCapitalize="words"
+                autoFocus
               />
               <Pressable
                 style={[
@@ -911,8 +924,21 @@ export default function TabLayout() {
                   </Text>
                 )}
               </Pressable>
-              <Text style={[styles.heading, { marginTop: 24 }]}>Ou rejoins une famille</Text>
-              <Text style={styles.subtitle}>Tu as reçu un lien d’invitation ? Colle-le ici.</Text>
+              <Text style={styles.helperText}>
+                Ensuite, invite tes proches depuis l’onglet Famille → Invitations.
+              </Text>
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.stepHeader}>
+                <View style={[styles.stepNumber, styles.stepNumberAlt]}>
+                  <Text style={styles.stepNumberText}>2</Text>
+                </View>
+                <Text style={styles.stepTitle}>Ou rejoins une famille</Text>
+              </View>
+              <Text style={styles.helperText}>
+                Un proche t’a envoyé un lien d’invitation ? Colle-le ici.
+              </Text>
               <TextInput
                 style={styles.input}
                 value={inviteLink}
@@ -921,8 +947,8 @@ export default function TabLayout() {
                 placeholderTextColor="#9AA79D"
                 autoCapitalize="none"
               />
-              <Pressable style={styles.loginButton} onPress={() => void checkInviteLink()}>
-                <Text style={styles.loginButtonText}>Vérifier le lien</Text>
+              <Pressable style={styles.secondaryActionButton} onPress={() => void checkInviteLink()}>
+                <Text style={styles.secondaryActionText}>Vérifier le lien</Text>
               </Pressable>
               {inviteFamilyName && inviterName ? <Text style={styles.subtitle}>{inviterName} t’invite à rejoindre la famille {inviteFamilyName}.</Text> : null}
               {inviteFamilyName ? (
@@ -931,10 +957,14 @@ export default function TabLayout() {
                 </Pressable>
               ) : null}
               {inviteMessage ? <Text style={styles.subtitle}>{inviteMessage}</Text> : null}
-              <Pressable style={[styles.loginButton, { marginTop: 24 }]} onPress={() => void signOutCurrentSession(supabase.auth)}>
-                <Text style={styles.loginButtonText}>Retour à la connexion</Text>
-              </Pressable>
             </View>
+
+            <Pressable
+              style={styles.backToLogin}
+              onPress={() => void signOutCurrentSession(supabase.auth)}
+            >
+              <Text style={styles.backToLoginText}>← Retour à la connexion</Text>
+            </Pressable>
           </ScrollView>
         ) : (
           <ScrollView
@@ -947,21 +977,27 @@ export default function TabLayout() {
               Repas Ensemble
             </Text>
 
-            <Text style={styles.subtitle}>
-              Bienvenue dans ton espace familial !
+            <Text style={styles.tagline}>
+              Toute la famille d&apos;accord sur le menu — en 2 minutes.
             </Text>
 
-            <Text style={styles.subtitle}>
-              Organise les repas de ta famille : chacun dit quand il est là, vous choisissez les menus ensemble, et la liste de courses se prépare toute seule.
-            </Text>
-            <Text style={styles.subtitle}>
-              Nouveau ici ? Crée ton compte, puis ta famille, et invite tes proches. Tu as reçu un lien d&apos;invitation ? Crée ton compte avec la même adresse e-mail, puis clique sur le lien.
-            </Text>
+            <View style={styles.valueChips}>
+              {[
+                '✅ Présences en 1 tap',
+                '🍽️ Menus choisis ensemble',
+                '🛒 Courses automatiques',
+              ].map(chip => (
+                <View key={chip} style={styles.valueChip}>
+                  <Text style={styles.valueChipText}>{chip}</Text>
+                </View>
+              ))}
+            </View>
+
             <View style={styles.card}>
               <Text style={styles.heading}>
                 {authMode === 'login'
-                  ? 'Se connecter'
-                  : 'Créer un compte'}
+                  ? 'Bon retour 👋'
+                  : 'Créer ton compte'}
               </Text>
 
               {noticeElement}
@@ -1000,16 +1036,29 @@ export default function TabLayout() {
                 Mot de passe
               </Text>
 
-              <TextInput
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Ton mot de passe"
-                placeholderTextColor="#9AA79D"
-                secureTextEntry
-                autoCapitalize="none"
-                autoComplete="password"
-              />
+              <View style={styles.passwordRow}>
+                <TextInput
+                  style={[styles.input, styles.passwordInput]}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Ton mot de passe"
+                  placeholderTextColor="#9AA79D"
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoComplete="password"
+                />
+                <Pressable
+                  style={styles.passwordToggle}
+                  onPress={() => setShowPassword(previous => !previous)}
+                  accessibilityLabel={
+                    showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+                  }
+                >
+                  <Text style={styles.passwordToggleText}>
+                    {showPassword ? '🙈' : '👁️'}
+                  </Text>
+                </Pressable>
+              </View>
 
               <Pressable
                 style={[
@@ -1084,6 +1133,27 @@ export default function TabLayout() {
                   </Text>
                 </Pressable>
               )}
+
+              <View style={styles.inviteDivider}>
+                <View style={styles.inviteDividerLine} />
+                <Text style={styles.inviteDividerText}>ou</Text>
+                <View style={styles.inviteDividerLine} />
+              </View>
+              <Pressable
+                style={styles.inviteCtaButton}
+                onPress={() => {
+                  setNotice(null);
+                  setAuthMode('signup');
+                }}
+                disabled={connecting}
+              >
+                <Text style={styles.inviteCtaText}>
+                  🔗 J&apos;ai reçu un lien d&apos;invitation
+                </Text>
+              </Pressable>
+              <Text style={styles.inviteCtaHint}>
+                Crée ton compte, puis colle le lien pour rejoindre la famille.
+              </Text>
             </View>
 
             <InstallPrompt />
@@ -1126,6 +1196,143 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#24352B',
     textAlign: 'center',
+  },
+  tagline: {
+    color: '#6B5B45',
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 10,
+    marginBottom: 14,
+    lineHeight: 22,
+  },
+  valueChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 20,
+  },
+  valueChip: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#EFE0C8',
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+  },
+  valueChipText: {
+    color: '#6B5B45',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 17,
+  },
+  passwordInput: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  passwordToggle: {
+    marginLeft: 8,
+    padding: 8,
+  },
+  passwordToggleText: {
+    fontSize: 18,
+  },
+  inviteDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 12,
+  },
+  inviteDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#EFE0C8',
+  },
+  inviteDividerText: {
+    color: '#9AA79D',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  inviteCtaButton: {
+    borderWidth: 1,
+    borderColor: '#B45309',
+    borderRadius: 13,
+    padding: 14,
+    alignItems: 'center',
+  },
+  inviteCtaText: {
+    color: '#B45309',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  inviteCtaHint: {
+    color: '#78847B',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 10,
+    lineHeight: 17,
+  },
+  stepHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#B45309',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumberAlt: {
+    backgroundColor: '#0F766E',
+  },
+  stepNumberText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  stepTitle: {
+    color: '#24352B',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  helperText: {
+    color: '#78847B',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  secondaryActionButton: {
+    borderWidth: 1,
+    borderColor: '#B45309',
+    borderRadius: 12,
+    padding: 13,
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  secondaryActionText: {
+    color: '#B45309',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  backToLogin: {
+    alignSelf: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+  },
+  backToLoginText: {
+    color: '#B45309',
+    fontSize: 14,
+    fontWeight: '700',
   },
   subtitle: {
     color: '#78847B',

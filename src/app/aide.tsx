@@ -9,7 +9,7 @@ const SECTIONS = [
   },
   {
     title: '2. Crée ta famille, ou rejoins celle d’un proche',
-    body: 'Une fois connecté, crée ta famille : tu en deviens l’administrateur. Si un proche t’a envoyé un lien d’invitation, crée ton compte avec la même adresse e-mail que celle de l’invitation, puis, sur l’écran de création de famille, colle le lien dans « Ou rejoins une famille », clique sur « Vérifier le lien », puis sur « Rejoindre la famille ». Tu peux aussi cliquer directement sur le lien.',
+    body: 'Une fois connecté, crée ta famille : tu en deviens l’administrateur. L’écran te propose deux étapes : « 1 · Crée ta famille » pour choisir le nom du foyer, ou « 2 · Ou rejoins une famille » si un proche t’a envoyé un lien d’invitation — colle-le dans le champ prévu, vérifie-le, puis rejoins. Tu peux aussi cliquer directement sur le lien reçu.',
   },
   {
     title: '3. Invite tes proches',
