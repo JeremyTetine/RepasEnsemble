@@ -1014,13 +1014,11 @@ export default function PlanningScreen() {
                       <Text style={styles.chevron}>{expandedMeals[key] ? '▾' : '▸'}</Text>
                     </Pressable>
 
-                    {!expandedMeals[key] &&
-                    !surveyClosed &&
-                    (dayIndex === todayIndex || dayIndex === todayIndex + 1) ? (
+                    {!expandedMeals[key] && !surveyClosed ? (
                       <View style={styles.quickPresenceRow}>
                         {([
-                          ['present', '✅ Je suis là'],
-                          ['absent', '❌ Pas là'],
+                          ['present', todayIndex >= 0 && dayIndex <= todayIndex + 1 ? '✅ Je suis là' : '✅ Présent'],
+                          ['absent', todayIndex >= 0 && dayIndex <= todayIndex + 1 ? '❌ Pas là' : '❌ Absent'],
                         ] as [Status, string][]).map(([status, label]) => (
                           <Pressable
                             key={status}
