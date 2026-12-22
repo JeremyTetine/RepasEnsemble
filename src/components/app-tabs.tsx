@@ -62,12 +62,8 @@ export default function AppTabs() {
         }}
       />
 
-      {/* Recettes familiales, courses et stock : routes conservées
-          mais retirées de la barre — les recettes personnelles
-          vivent sur Recettes Ensemble. */}
-      <Tabs.Screen name="recipes" options={{ href: null }} />
-      <Tabs.Screen name="shopping-list" options={{ href: null }} />
-      <Tabs.Screen name="stock" options={{ href: null }} />
+      {/* Recettes, courses et stock ont migré vers
+          Recettes Ensemble : routes supprimées. */}
 
       <Tabs.Screen
         name="history"
@@ -83,6 +79,7 @@ export default function AppTabs() {
       <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="invitations" options={{ href: null }} />
       <Tabs.Screen name="invite" options={{ href: null }} />
+      <Tabs.Screen name="confirm-login" options={{ href: null }} />
       <Tabs.Screen name="confirm-email" options={{ href: null }} />
       <Tabs.Screen name="reset-password" options={{ href: null }} />
     </Tabs>

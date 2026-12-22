@@ -132,6 +132,24 @@ async function saveNutritionSettings() {
     );
   }
 
+  // Ouvre Recettes Ensemble avec une session déjà ouverte : la fonction
+  // cross-login-link crée un magic link à usage unique pour ce compte.
+  // Repli sur le site nu si la fonction n'est pas encore déployée.
+  async function openRecettesEnsemble() {
+    const fallback = 'https://recettesensemble.expo.app';
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'cross-login-link',
+        { body: {} }
+      );
+      const url =
+        !error && typeof data?.url === 'string' ? data.url : null;
+      await Linking.openURL(url || fallback);
+    } catch {
+      await Linking.openURL(fallback).catch(() => {});
+    }
+  }
+
   async function logout() {
     if (signingOut) return;
 
@@ -221,7 +239,7 @@ async function saveNutritionSettings() {
           </Text>
           <Pressable
             style={styles.sisterButton}
-            onPress={() => void Linking.openURL('https://recettesensemble.expo.app')}
+            onPress={() => void openRecettesEnsemble()}
           >
             <Text style={styles.sisterButtonText}>Ouvrir Recettes Ensemble</Text>
           </Pressable>

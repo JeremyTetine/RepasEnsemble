@@ -25,7 +25,7 @@ const SECTIONS = [
   },
 {
     title: '6. Les onglets de la barre',
-    body: 'La barre du haut affiche les onglets du site : Sondage, Calendrier, Historique et Famille. Le bouton « 📖 Recettes » à côté du logo ouvre Recettes Ensemble, le site compagnon pour tes recettes personnelles, avec le même compte. L’administrateur attribue les rôles dans Famille. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies. Un bouton « Ouvrir Recettes Ensemble » dans Mon compte mene aussi au site compagnon.',
+    body: 'La barre du haut affiche les onglets du site : Sondage, Calendrier, Historique et Famille. Le bouton « 📖 Recettes » à côté du logo ouvre Recettes Ensemble, le site compagnon pour tes recettes personnelles, avec le même compte. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies. Un bouton « Ouvrir Recettes Ensemble » dans Mon compte mene aussi au site compagnon.',
   },
   {
     title: '7. Le menu sur téléphone',
@@ -41,11 +41,11 @@ const SECTIONS = [
   },
   {
     title: '10. Les fonctions cachées, pour les curieux',
-    body: '🤫 Le dimanche soir après 18 h, un message secret apparaît sous le sondage. 🌙 Sur la carte mentale, clique 2 fois sur « Retour au sondage » pour le mode nuit étoilé, clique sur le logo central pour le mot de la famille, et découvre en bas le compteur de repas ensemble et les badges de ta famille. 👨‍🍳 Dans Recettes, tape « surprise » dans la recherche pour la recette du chef.',
+    body: '🤫 Le dimanche soir après 18 h, un message secret apparaît sous le sondage. 🌙 Sur la carte mentale, clique 2 fois sur « Retour au sondage » pour le mode nuit étoilé, clique sur le logo central pour le mot de la famille, et découvre en bas le compteur de repas ensemble et les badges de ta famille.',
   },
   {
     title: '11. L’équilibre des menus en kcal et kJ',
-    body: '⚖️ Dans Recettes, tu peux indiquer les kcal par portion d’une recette et ses étiquettes d’équilibre : légumes, protéine, féculent, poisson, viande, végétarien, dessert. La conversion en kJ est automatique. Dans Mon compte, tu peux renseigner ton besoin journalier, il reste privé et ta famille ne le voit pas. Sur le Sondage, la carte « Équilibre de la semaine » montre chaque repas affecté à une recette, son énergie, son pourcentage de ton besoin, les étiquettes de la semaine et des conseils pour varier. Repères indicatifs, pas un avis médical.',
+    body: '⚖️ L’équilibre des menus en kcal et kJ se gère désormais dans Recettes Ensemble : chaque recette peut indiquer ses kcal par portion et ses étiquettes (légumes, protéine, féculent, poisson, viande, végétarien, dessert), avec conversion automatique en kJ.',
   },
 ];
 

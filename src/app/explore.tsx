@@ -148,13 +148,7 @@ export default function FamilyScreen() {
       setNotice('Impossible de retirer ce membre. Réessaie dans un instant.');
     }
   }
-  async function changerRole(id: string, accessRole: string) {
-    if (!currentMember || currentMember.role !== 'admin') return;
-    const { error } = await supabase.from('family_members').update({ access_role: accessRole }).eq('id', id).eq('family_id', currentMember.familyId);
-    if (error) { setNotice('Impossible de changer le role. Reessaie dans un instant.'); return; }
-    setMembers(members.map(item => item.id === id ? { ...item, accessRole } : item));
-  }
-  const libellesRoles: Record<string, string> = { admin: 'Administrateur', membre_repas: 'Membre Repas', membre_recettes: 'Membre Recettes', membre_complet: 'Membre complet', invite: 'Invite' };  if (loading) {
+  if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <ActivityIndicator size="large" color="#DB2777" />
@@ -275,17 +269,9 @@ export default function FamilyScreen() {
                         ? "C'est toi"
                         : member.role === 'admin'
                           ? 'Administrateur'
-                          : libellesRoles[member.accessRole] || 'Membre'}
+                          : 'Membre'}
                     </Text>
-                    {member.role !== 'admin' && currentMember?.role === 'admin' && (
-                      <View style={styles.roleChips}>
-                        {(['membre_repas', 'membre_recettes', 'membre_complet', 'invite'] as string[]).map(r => (
-                          <Pressable key={r} style={[styles.roleChip, member.accessRole === r && styles.roleChipSelected]} onPress={() => void changerRole(member.id, r)}>
-                            <Text style={[styles.roleChipText, member.accessRole === r && styles.roleChipTextSelected]}>{libellesRoles[r]}</Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}                    {member.role !== 'admin' &&
+                    {member.role !== 'admin' &&
                       currentMember?.role === 'admin' &&
                       (pendingRemove === member.id ? (
                         <View style={styles.confirmRow}>

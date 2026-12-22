@@ -56,18 +56,8 @@ export default function AppTabs() {
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>Historique</TabButton>
           </TabTrigger>
-          {/* Recettes familiales, courses et stock : routes conservées
-              mais retirées de la barre — les recettes personnelles
-              vivent sur Recettes Ensemble. */}
-          <TabTrigger name="recipes" href="/recipes" asChild>
-            <HiddenTabButton>Recettes</HiddenTabButton>
-          </TabTrigger>
-          <TabTrigger name="shopping-list" href="/shopping-list" asChild>
-            <HiddenTabButton>Courses</HiddenTabButton>
-          </TabTrigger>
-          <TabTrigger name="stock" href={'/stock' as never} asChild>
-            <HiddenTabButton>Stock</HiddenTabButton>
-          </TabTrigger>
+          {/* Recettes, courses et stock ont migré vers
+              Recettes Ensemble : routes supprimées. */}
           <TabTrigger name="aide" href={'/aide' as never} asChild>
             <HiddenTabButton>Aide</HiddenTabButton>
           </TabTrigger>
@@ -89,6 +79,9 @@ export default function AppTabs() {
           </TabTrigger>
           <TabTrigger name="invite" href="/invite" asChild>
             <HiddenTabButton>Invitation</HiddenTabButton>
+          </TabTrigger>
+          <TabTrigger name="confirm-login" href={'/confirm-login' as never} asChild>
+            <HiddenTabButton>Connexion</HiddenTabButton>
           </TabTrigger>
           <TabTrigger name="confirm-email" href="/confirm-email" asChild>
             <HiddenTabButton>Confirmation</HiddenTabButton>
