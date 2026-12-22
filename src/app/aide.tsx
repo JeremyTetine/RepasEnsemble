@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     title: '5. Réponds au sondage chaque semaine',
-    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. Pour aujourd\'hui et demain, deux boutons « ✅ Je suis là » / « ❌ Pas là » enregistrent ta réponse en un geste, sans ouvrir la carte. Si un événement du calendrier ou un anniversaire tombe ce jour-là, son nom s\'affiche dans l\'en-tête du jour et un rappel t\'invite à compter les invités supplémentaires. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Le tableau récapitulatif de tes réponses est repliable : touche son titre pour l\'ouvrir ou le fermer.',
+    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. Pour aujourd\'hui et demain, deux boutons « ✅ Je suis là » / « ❌ Pas là » enregistrent ta réponse en un geste, sans ouvrir la carte. Si un événement du calendrier ou un anniversaire tombe ce jour-là, son nom s\'affiche dans l\'en-tête du jour et un rappel t\'invite à compter les invités supplémentaires. Dès qu\'un menu est prévu, la carte « Partager le menu de la semaine » envoie le menu jour par jour par WhatsApp, SMS ou partage. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Le tableau récapitulatif de tes réponses est repliable : touche son titre pour l\'ouvrir ou le fermer.',
   },
 {
     title: '6. Les onglets de la barre',

@@ -11,7 +11,7 @@ import {
   getParisWeek,
   isSurveyPeriodClosed,
 } from '@/lib/week';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InstallPrompt } from '@/components/install-prompt';
 import Animated, {
   FadeIn,
@@ -27,8 +27,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   StyleProp,
   Text,
@@ -36,6 +39,12 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import {
+  buildSmsMenuUrl,
+  buildWeeklyMenuMessage,
+  buildWhatsAppMenuUrl,
+  WeeklyMenuEntry,
+} from '@/lib/weekly-menu-share';
 
 type Status = 'present' | 'absent' | 'uncertain';
 
@@ -416,6 +425,116 @@ export default function PlanningScreen() {
     };
   }, [WEEK_KEY, week.endKey, currentMember?.familyId, admin, reloadKey]);
 
+  const menuShareEntries = useMemo<WeeklyMenuEntry[]>(() => {
+    const entries: WeeklyMenuEntry[] = [];
+    for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
+      for (const meal of meals) {
+        const dish = (menus[`${dayIndex}-${meal.id}`] || '').trim();
+        if (!dish) continue;
+        entries.push({
+          dayLabel: days[dayIndex],
+          dateLabel: formatDayDate(week.startKey, dayIndex),
+          mealLabel: meal.label,
+          emoji: meal.emoji,
+          dish,
+        });
+      }
+    }
+    return entries;
+  }, [menus, week.startKey]);
+
+  const menuShareMessage = useMemo(
+    () =>
+      buildWeeklyMenuMessage(
+        menuShareEntries,
+        `du ${formatDateKey(week.startKey)} au ${formatDateKey(week.endKey)}`
+      ),
+    [menuShareEntries, week.startKey, week.endKey]
+  );
+
+  async function shareWeeklyMenu() {
+    if (!menuShareMessage) return;
+    try {
+      if (Platform.OS === 'web') {
+        const nav = navigator as Navigator & {
+          share?: (data: { text: string }) => Promise<void>;
+          clipboard?: { writeText?: (text: string) => Promise<void> };
+        };
+        if (nav.share) {
+          try {
+            await nav.share({ text: menuShareMessage });
+            return;
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') return;
+          }
+        }
+        if (nav.clipboard?.writeText) {
+          await nav.clipboard.writeText(menuShareMessage);
+          setFeedback({
+            type: 'success',
+            message: 'Menu copié. Colle-le dans WhatsApp ou SMS pour l’envoyer.',
+          });
+          return;
+        }
+        setFeedback({
+          type: 'info',
+          message: 'Le partage n’est pas disponible ici. Utilise WhatsApp ou SMS.',
+        });
+        return;
+      }
+
+      await Share.share({ message: menuShareMessage });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setFeedback({
+        type: 'error',
+        message: detail
+          ? `Partage impossible : ${detail}`
+          : 'Partage impossible. Réessaie dans un instant.',
+      });
+    }
+  }
+
+  function openMenuChannel(channel: 'whatsapp' | 'sms') {
+    if (!menuShareMessage) return;
+    const target =
+      channel === 'whatsapp'
+        ? buildWhatsAppMenuUrl(menuShareMessage)
+        : buildSmsMenuUrl(menuShareMessage);
+
+    try {
+      if (Platform.OS === 'web') {
+        window.open(
+          target,
+          channel === 'whatsapp' ? '_blank' : '_self',
+          'noopener'
+        );
+        return;
+      }
+      void Linking.openURL(target).catch(error => {
+        const detail = error instanceof Error ? error.message : '';
+        setFeedback({
+          type: 'error',
+          message: detail
+            ? `Impossible d’ouvrir ${
+                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
+              } : ${detail}`
+            : `Impossible d’ouvrir ${
+                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
+              }.`,
+        });
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setFeedback({
+        type: 'error',
+        message: detail
+          ? `Impossible d’ouvrir le lien : ${detail}`
+          : 'Impossible d’ouvrir le lien.',
+      });
+    }
+  }
+
   async function saveResponse(
     dayIndex: number,
     mealId: string,
@@ -674,6 +793,35 @@ export default function PlanningScreen() {
       <Text style={styles.greeting}>
         Bonjour{currentMember?.name ? ` ${currentMember.name}` : ''} !
       </Text>
+
+      {menuShareMessage ? (
+        <View style={styles.menuShareCard}>
+          <Text style={styles.menuShareTitle}>📤 Partager le menu de la semaine</Text>
+          <Text style={styles.menuShareHint}>
+            Le menu prévu est envoyé par message, jour par jour.
+          </Text>
+          <View style={styles.menuShareButtons}>
+            <Pressable
+              style={[styles.menuShareButton, styles.menuShareButtonPrimary]}
+              onPress={() => openMenuChannel('whatsapp')}
+            >
+              <Text style={styles.menuShareButtonPrimaryText}>WhatsApp</Text>
+            </Pressable>
+            <Pressable
+              style={styles.menuShareButton}
+              onPress={() => openMenuChannel('sms')}
+            >
+              <Text style={styles.menuShareButtonText}>SMS</Text>
+            </Pressable>
+            <Pressable
+              style={styles.menuShareButton}
+              onPress={() => void shareWeeklyMenu()}
+            >
+              <Text style={styles.menuShareButtonText}>Partager…</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       {feedback ? (
         <Animated.View
@@ -1675,4 +1823,51 @@ const styles = StyleSheet.create({
   helpLink: { alignItems: 'center', paddingVertical: 18 },
   shareMessage: { textAlign: 'center', color: '#B45309', fontSize: 14, paddingBottom: 12 },
   helpLinkText: { color: '#B45309', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
+  menuShareCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: '#F0E4CE',
+    padding: 16,
+    marginBottom: 14,
+    gap: 8,
+  },
+  menuShareTitle: {
+    color: '#B45309',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  menuShareHint: {
+    color: '#6B5B45',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  menuShareButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  menuShareButton: {
+    backgroundColor: '#FBF1E1',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#F0E4CE',
+  },
+  menuShareButtonPrimary: {
+    backgroundColor: '#B45309',
+    borderColor: '#B45309',
+  },
+  menuShareButtonText: {
+    color: '#B45309',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  menuShareButtonPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
 });
