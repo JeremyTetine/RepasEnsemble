@@ -64,6 +64,16 @@ type WeeklyMenuRow = {
   dish: string;
 };
 
+type WeekEventRow = {
+  event_date: string;
+  title: string;
+};
+
+type BirthdayRow = {
+  name: string;
+  birth_date: string | null;
+};
+
 
 
 type Feedback = {
@@ -121,6 +131,13 @@ function formatDayDate(startKey: string, dayIndex: number): string {
   }).format(date);
 }
 
+function addDaysToKey(startKey: string, dayIndex: number): string {
+  const [year, month, day] = startKey.split('-').map(Number);
+  if (!year || !month || !day) return startKey;
+  const date = new Date(Date.UTC(year, month - 1, day + dayIndex));
+  return date.toISOString().slice(0, 10);
+}
+
 function formatThursdayDate(startKey: string): string {
   const [year, month, day] = startKey.split('-').map(Number);
   if (!year || !month || !day) return startKey;
@@ -146,6 +163,8 @@ export default function PlanningScreen() {
 
   const [responses, setResponses] = useState<Record<string, Response>>({});
   const [menus, setMenus] = useState<Record<string, string>>({});
+  const [weekEvents, setWeekEvents] = useState<WeekEventRow[]>([]);
+  const [memberBirthdays, setMemberBirthdays] = useState<BirthdayRow[]>([]);
   const [mealWishesAvailable, setMealWishesAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -245,6 +264,8 @@ export default function PlanningScreen() {
       if (!currentMember?.familyId) {
         setResponses({});
         setMenus({});
+        setWeekEvents([]);
+        setMemberBirthdays([]);
         setLoading(false);
         return;
       }
@@ -253,19 +274,32 @@ export default function PlanningScreen() {
       setLoadError(null);
 
       try {
-        const [responsesResult, menusResult] = await Promise.all([
-          supabase
-            .from('meal_responses')
-            .select('member_id, week_start, day_index, meal_id, status, guests, meal_wish')
-            .eq('family_id', currentMember.familyId)
-            .eq('week_start', WEEK_KEY),
+        const [responsesResult, menusResult, eventsResult, membersResult] =
+          await Promise.all([
+            supabase
+              .from('meal_responses')
+              .select('member_id, week_start, day_index, meal_id, status, guests, meal_wish')
+              .eq('family_id', currentMember.familyId)
+              .eq('week_start', WEEK_KEY),
 
-          supabase
-            .from('weekly_menus')
-            .select('week_start, day_index, meal_id, dish')
-            .eq('family_id', currentMember.familyId)
-            .eq('week_start', WEEK_KEY),
-        ]);
+            supabase
+              .from('weekly_menus')
+              .select('week_start, day_index, meal_id, dish')
+              .eq('family_id', currentMember.familyId)
+              .eq('week_start', WEEK_KEY),
+
+            supabase
+              .from('family_events')
+              .select('event_date, title')
+              .eq('family_id', currentMember.familyId)
+              .gte('event_date', WEEK_KEY)
+              .lte('event_date', week.endKey),
+
+            supabase
+              .from('family_members')
+              .select('name, birth_date')
+              .eq('family_id', currentMember.familyId),
+          ]);
 
         if (menusResult.error) throw menusResult.error;
 
@@ -329,6 +363,13 @@ export default function PlanningScreen() {
           return merged;
         });
 
+        if (!eventsResult.error) {
+          setWeekEvents((eventsResult.data || []) as WeekEventRow[]);
+        }
+        if (!membersResult.error) {
+          setMemberBirthdays((membersResult.data || []) as BirthdayRow[]);
+        }
+
       } catch (error) {
         console.error('Chargement du planning impossible', error);
         setLoadError('Impossible de charger le planning. Vérifie ta connexion, puis réessaie.');
@@ -373,7 +414,7 @@ export default function PlanningScreen() {
       void supabase.removeChannel(responseChannel);
       void supabase.removeChannel(menuChannel);
     };
-  }, [WEEK_KEY, currentMember?.familyId, admin, reloadKey]);
+  }, [WEEK_KEY, week.endKey, currentMember?.familyId, admin, reloadKey]);
 
   async function saveResponse(
     dayIndex: number,
@@ -734,6 +775,19 @@ export default function PlanningScreen() {
           const dayMeals = meals.filter(meal =>
             getSurveyMealsForDay(dayIndex).some(slotMeal => slotMeal.id === meal.id)
           );
+          const dayKey = addDaysToKey(week.startKey, dayIndex);
+          const dayLabels = [
+            ...weekEvents
+              .filter(event => event.event_date === dayKey)
+              .map(event => event.title),
+            ...memberBirthdays
+              .filter(
+                member =>
+                  member.birth_date &&
+                  member.birth_date.slice(5) === dayKey.slice(5)
+              )
+              .map(member => `Anniversaire de ${member.name}`),
+          ];
 
           return (
             <Animated.View
@@ -752,6 +806,11 @@ export default function PlanningScreen() {
                 <Text style={styles.dayDate}>
                   {formatDayDate(week.startKey, dayIndex)}
                 </Text>
+                {dayLabels.length > 0 ? (
+                  <Text style={styles.dayEvent} numberOfLines={2}>
+                    🎉 {dayLabels.join(' · ')}
+                  </Text>
+                ) : null}
               </View>
 
               {dayMeals.map(meal => {
@@ -879,6 +938,11 @@ export default function PlanningScreen() {
 
                         <View style={styles.guestsSection}>
                           <Text style={styles.sectionLabel}>Invités supplémentaires</Text>
+                          {dayLabels.length > 0 && (response.guests || 0) === 0 ? (
+                            <Text style={styles.eventGuestsHint}>
+                              🎉 {dayLabels.join(' · ')} : pense aux invités de l’événement.
+                            </Text>
+                          ) : null}
                           <TextInput
                             style={styles.input}
                             value={guestsText[responseKey] ?? String(response.guests)}
@@ -1393,6 +1457,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
+  dayEvent: {
+    color: '#FFE9C4',
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 4,
+  },
   mealCard: {
     backgroundColor: '#FBF1E1',
     borderRadius: 14,
@@ -1484,6 +1554,11 @@ const styles = StyleSheet.create({
   },
   guestsSection: {
     gap: 6,
+  },
+  eventGuestsHint: {
+    color: '#B45309',
+    fontSize: 11,
+    fontWeight: '700',
   },
   mealWishSection: {
     gap: 8,

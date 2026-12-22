@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -23,6 +26,11 @@ import { getParisWeek } from '@/lib/week';
 import { MEALS } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 import { SURVEY_DAYS } from '@/lib/survey-slots';
+import {
+  buildShoppingListMessage,
+  buildSmsShoppingUrl,
+  buildWhatsAppShoppingUrl,
+} from '@/lib/shopping-list-share';
 
 type MealResponseRow = {
   day_index: number;
@@ -89,6 +97,8 @@ export default function ShoppingListScreen() {
   });
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
   const [listActionError, setListActionError] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!familyId) return;
@@ -370,6 +380,95 @@ export default function ShoppingListScreen() {
     }
   }
 
+  const shoppingMessage = useMemo(
+    () =>
+      buildShoppingListMessage(
+        listItems,
+        `semaine du ${week.startKey} au ${week.endKey}`
+      ),
+    [listItems, week.startKey, week.endKey]
+  );
+
+  async function shareShoppingList() {
+    setShareError(null);
+    setShareNotice(null);
+    try {
+      if (Platform.OS === 'web') {
+        const nav = navigator as Navigator & {
+          share?: (data: { text: string }) => Promise<void>;
+          clipboard?: { writeText?: (text: string) => Promise<void> };
+        };
+        if (nav.share) {
+          try {
+            await nav.share({ text: shoppingMessage });
+            return;
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') return;
+          }
+        }
+        if (nav.clipboard?.writeText) {
+          await nav.clipboard.writeText(shoppingMessage);
+          setShareNotice(
+            'Message copié. Colle-le dans WhatsApp ou SMS pour l’envoyer.'
+          );
+          return;
+        }
+        setShareError(
+          'Le partage n’est pas disponible ici. Utilise WhatsApp ou SMS.'
+        );
+        return;
+      }
+
+      await Share.share({ message: shoppingMessage });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setShareError(
+        detail
+          ? `Partage impossible : ${detail}`
+          : 'Partage impossible. Réessaie dans un instant.'
+      );
+    }
+  }
+
+  function openShoppingChannel(channel: 'whatsapp' | 'sms') {
+    setShareError(null);
+    setShareNotice(null);
+    const target =
+      channel === 'whatsapp'
+        ? buildWhatsAppShoppingUrl(shoppingMessage)
+        : buildSmsShoppingUrl(shoppingMessage);
+
+    try {
+      if (Platform.OS === 'web') {
+        window.open(
+          target,
+          channel === 'whatsapp' ? '_blank' : '_self',
+          'noopener'
+        );
+        return;
+      }
+      void Linking.openURL(target).catch(error => {
+        const detail = error instanceof Error ? error.message : '';
+        setShareError(
+          detail
+            ? `Impossible d’ouvrir ${
+                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
+              } : ${detail}`
+            : `Impossible d’ouvrir ${
+                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
+              }.`
+        );
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setShareError(
+        detail
+          ? `Impossible d’ouvrir le lien : ${detail}`
+          : 'Impossible d’ouvrir le lien.'
+      );
+    }
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Pressable onPress={() => router.push('/')} style={styles.back}>
@@ -594,6 +693,43 @@ export default function ShoppingListScreen() {
             </Pressable>
           </View>
 
+          {listItems.length > 0 ? (
+            <View style={styles.shareCard}>
+              <Text style={styles.shareTitle}>📤 Envoyer la liste</Text>
+              <Text style={styles.shareHint}>
+                Les articles non cochés sont envoyés par message, prêts pour le magasin.
+              </Text>
+              {shareNotice ? (
+                <Text style={styles.shareNotice}>{shareNotice}</Text>
+              ) : null}
+              {shareError ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {shareError}
+                </Text>
+              ) : null}
+              <View style={styles.shareButtons}>
+                <Pressable
+                  style={[styles.shareButton, styles.shareButtonPrimary]}
+                  onPress={() => openShoppingChannel('whatsapp')}
+                >
+                  <Text style={styles.shareButtonPrimaryText}>WhatsApp</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.shareButton}
+                  onPress={() => openShoppingChannel('sms')}
+                >
+                  <Text style={styles.shareButtonText}>SMS</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.shareButton}
+                  onPress={() => void shareShoppingList()}
+                >
+                  <Text style={styles.shareButtonText}>Partager…</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {generatedResult.review.length > 0 ? (
             <View style={styles.warningCard}>
               <Text style={styles.warningTitle}>À vérifier avant le drive</Text>
@@ -731,4 +867,56 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   secondaryButtonText: { color: '#1D4ED8', fontWeight: '700' },
+  shareCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: '#D8E6FA',
+    padding: 16,
+    marginTop: 16,
+    gap: 8,
+  },
+  shareTitle: {
+    color: '#1D4ED8',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  shareHint: {
+    color: '#78847B',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  shareNotice: {
+    color: '#0F766E',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  shareButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  shareButton: {
+    backgroundColor: '#EEF5FE',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#D8E6FA',
+  },
+  shareButtonPrimary: {
+    backgroundColor: '#1D4ED8',
+    borderColor: '#1D4ED8',
+  },
+  shareButtonText: {
+    color: '#1D4ED8',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  shareButtonPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
 });

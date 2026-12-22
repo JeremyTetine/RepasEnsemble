@@ -21,11 +21,11 @@ const SECTIONS = [
   },
   {
     title: '5. Réponds au sondage chaque semaine',
-    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. Pour aujourd\'hui et demain, deux boutons « ✅ Je suis là » / « ❌ Pas là » enregistrent ta réponse en un geste, sans ouvrir la carte. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Le tableau récapitulatif de tes réponses est repliable : touche son titre pour l\'ouvrir ou le fermer.',
+    body: 'Dans le mode Repas, onglet Sondage, dis pour chaque déjeuner et dîner si tu es présent ou absent, avec le nombre d\'invités. Pour aujourd\'hui et demain, deux boutons « ✅ Je suis là » / « ❌ Pas là » enregistrent ta réponse en un geste, sans ouvrir la carte. Si un événement du calendrier ou un anniversaire tombe ce jour-là, son nom s\'affiche dans l\'en-tête du jour et un rappel t\'invite à compter les invités supplémentaires. La semaine va du lundi au dimanche, et les réponses se clôturent le jeudi à 14 h. Le tableau récapitulatif de tes réponses est repliable : touche son titre pour l\'ouvrir ou le fermer.',
   },
 {
     title: '6. Les onglets de la barre',
-    body: 'Le site a deux modes, comme deux sites en un. Mode Repas : Sondage, Historique, Calendrier, Famille. Mode Recettes : Recettes, Courses, Stock, Famille. Le bouton en haut de la barre bascule d\'un mode à l\'autre, et le site retient ton mode sur ton appareil. L\'administrateur attribue les roles dans Famille : Membre Repas, Membre Recettes, Membre complet ou Invite. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies.',
+    body: 'Le site a deux modes, comme deux sites en un. Mode Repas : Sondage, Historique, Calendrier, Famille. Mode Recettes : Recettes, Courses, Stock, Famille. Le bouton en haut de la barre bascule d\'un mode à l\'autre, et le site retient ton mode sur ton appareil. L\'administrateur attribue les roles dans Famille : Membre Repas, Membre Recettes, Membre complet ou Invite. Dans l\'onglet Courses, la carte « Envoyer la liste » envoie les articles non cochés par WhatsApp, SMS ou partage, pour les avoir sur ton téléphone au magasin. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies.',
   },
   {
     title: '7. Le menu sur téléphone',
