@@ -1,4 +1,4 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -212,6 +212,21 @@ async function saveNutritionSettings() {
           </Pressable>
           {notifMessage ? <Text style={styles.birthMessage}>{notifMessage}</Text> : null}
 
+        <View style={styles.sisterCard}>
+          <Text style={styles.sisterTitle}>🍽️ Recettes Ensemble</Text>
+          <Text style={styles.sisterHint}>
+            Le site compagnon pour tes recettes : catalogue personnel,
+            favoris et recettes de la communauté. Même compte, même
+            adresse e-mail et mot de passe.
+          </Text>
+          <Pressable
+            style={styles.sisterButton}
+            onPress={() => void Linking.openURL('https://recettesensemble.expo.app')}
+          >
+            <Text style={styles.sisterButtonText}>Ouvrir Recettes Ensemble</Text>
+          </Pressable>
+        </View>
+
         <Pressable
           style={styles.preferencesButton}
           onPress={() => router.push('/preferences')}
@@ -277,6 +292,24 @@ const styles = StyleSheet.create({
   unitChoiceSelected: { backgroundColor: '#57534E' },
   unitText: { color: '#6B655C', fontSize: 12, fontWeight: '700' },
   unitTextSelected: { color: '#FFFFFF' },
+  sisterCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#F5D3DF',
+    padding: 16,
+    marginTop: 16,
+  },
+  sisterTitle: { color: '#BE123C', fontSize: 16, fontWeight: '800' },
+  sisterHint: { color: '#78847B', fontSize: 13, lineHeight: 19, marginTop: 6 },
+  sisterButton: {
+    backgroundColor: '#BE123C',
+    padding: 14,
+    borderRadius: 13,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  sisterButtonText: { color: '#FFFFFF', fontWeight: '800' },
   preferencesButton: {
     backgroundColor: '#57534E',
     padding: 16,
