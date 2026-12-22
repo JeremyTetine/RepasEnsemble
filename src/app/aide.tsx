@@ -25,7 +25,7 @@ const SECTIONS = [
   },
 {
     title: '6. Les onglets de la barre',
-    body: 'La barre du haut affiche les onglets du site : Sondage, Calendrier, Courses, Stock, Historique et Famille. Le bouton « 📖 Recettes » à côté du logo ouvre Recettes Ensemble, le site compagnon pour tes recettes personnelles, avec le même compte. L’administrateur attribue les rôles dans Famille. Dans l’onglet Courses, la carte « Envoyer la liste » envoie les articles non cochés par WhatsApp, SMS ou partage, pour les avoir sur ton téléphone au magasin. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies. Un bouton « Ouvrir Recettes Ensemble » dans Mon compte mene aussi au site compagnon.',
+    body: 'La barre du haut affiche les onglets du site : Sondage, Calendrier, Historique et Famille. Le bouton « 📖 Recettes » à côté du logo ouvre Recettes Ensemble, le site compagnon pour tes recettes personnelles, avec le même compte. L’administrateur attribue les rôles dans Famille. Dans Mon compte, active les notifications sur ton appareil pour etre rappele dimanche 20 h et jeudi 10 h si tes reponses ne sont pas finies. Un bouton « Ouvrir Recettes Ensemble » dans Mon compte mene aussi au site compagnon.',
   },
   {
     title: '7. Le menu sur téléphone',

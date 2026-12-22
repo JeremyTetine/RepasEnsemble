@@ -62,18 +62,12 @@ export default function AppTabs() {
         }}
       />
 
-      {/* Recettes familiales : route conservée (bouton admin des
-          courses) mais retirée de la barre — les recettes
-          personnelles vivent sur Recettes Ensemble. */}
+      {/* Recettes familiales, courses et stock : routes conservées
+          mais retirées de la barre — les recettes personnelles
+          vivent sur Recettes Ensemble. */}
       <Tabs.Screen name="recipes" options={{ href: null }} />
-
-      <Tabs.Screen
-        name="shopping-list"
-        options={{
-          title: 'Courses',
-          tabBarIcon: () => <Text style={{ fontSize: 20 }}>🛒</Text>,
-        }}
-      />
+      <Tabs.Screen name="shopping-list" options={{ href: null }} />
+      <Tabs.Screen name="stock" options={{ href: null }} />
 
       <Tabs.Screen
         name="history"

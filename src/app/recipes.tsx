@@ -787,7 +787,7 @@ const kcalValue = kcalPerPortion.trim() === '' ? null : Number(kcalPerPortion);
           {stockItems.length === 0 ? (
             <View style={styles.card}>
               <Text style={styles.message}>
-                Le stock est vide pour le moment. Remplis-le dans l’onglet Stock et les idées apparaîtront ici.
+                Le stock est vide pour le moment. Ajoute tes ingredients ci-dessous et les idées apparaîtront ici.
               </Text>
             </View>
           ) : stockSuggestions.length === 0 ? (
@@ -822,6 +822,9 @@ const kcalValue = kcalPerPortion.trim() === '' ? null : Number(kcalPerPortion);
               </View>
             ))
           )}
+          <Pressable onPress={() => router.push('/stock')} style={styles.secondaryButton}>
+            <Text style={styles.secondaryButtonText}>Gérer le stock</Text>
+          </Pressable>
           <Text style={styles.sectionTitle}>Carnet de recettes</Text>
           <Text style={styles.hint}>{recipes.length} recette{recipes.length > 1 ? 's' : ''} · clique sur une recette pour voir ses détails</Text>
           <TextInput

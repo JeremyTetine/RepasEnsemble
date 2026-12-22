@@ -53,20 +53,20 @@ export default function AppTabs() {
           <TabTrigger name="calendar" href="/calendar" asChild>
             <TabButton>Calendrier</TabButton>
           </TabTrigger>
-          <TabTrigger name="shopping-list" href="/shopping-list" asChild>
-            <TabButton>Courses</TabButton>
-          </TabTrigger>
-          <TabTrigger name="stock" href={'/stock' as never} asChild>
-            <TabButton>Stock</TabButton>
-          </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>Historique</TabButton>
           </TabTrigger>
-          {/* Recettes familiales : route conservée (bouton admin des
-              courses) mais retirée de la barre — les recettes
-              personnelles vivent sur Recettes Ensemble. */}
+          {/* Recettes familiales, courses et stock : routes conservées
+              mais retirées de la barre — les recettes personnelles
+              vivent sur Recettes Ensemble. */}
           <TabTrigger name="recipes" href="/recipes" asChild>
             <HiddenTabButton>Recettes</HiddenTabButton>
+          </TabTrigger>
+          <TabTrigger name="shopping-list" href="/shopping-list" asChild>
+            <HiddenTabButton>Courses</HiddenTabButton>
+          </TabTrigger>
+          <TabTrigger name="stock" href={'/stock' as never} asChild>
+            <HiddenTabButton>Stock</HiddenTabButton>
           </TabTrigger>
           <TabTrigger name="aide" href={'/aide' as never} asChild>
             <HiddenTabButton>Aide</HiddenTabButton>
