@@ -1,6 +1,3 @@
-const STAGING_SUPABASE_HOST = 'aolaidoqrhinvgpnqvhd.supabase.co';
-const STAGING_PREVIEW_ORIGIN = 'https://repasensemble--staging.expo.app';
-
 export function resolveInvitationAppUrl(
   configuredAppUrl: string,
   supabaseUrl: string
@@ -21,19 +18,6 @@ export function resolveInvitationAppUrl(
     backendUrl.protocol !== 'https:'
   ) {
     throw new Error('Invalid invitation application URL.');
-  }
-
-  if (
-    backendUrl.hostname === STAGING_SUPABASE_HOST &&
-    appUrl.origin !== STAGING_PREVIEW_ORIGIN
-  ) {
-    throw new Error('Staging invitations must use the Preview application.');
-  }
-  if (
-    appUrl.origin === STAGING_PREVIEW_ORIGIN &&
-    backendUrl.hostname !== STAGING_SUPABASE_HOST
-  ) {
-    throw new Error('The Preview application must use the staging backend.');
   }
 
   return appUrl.origin;

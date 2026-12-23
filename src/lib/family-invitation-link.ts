@@ -1,8 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import {
-  PREVIEW_APP_ORIGIN,
-  STAGING_SUPABASE_URL,
-} from './app-environment';
 
 type WebClipboardMethods = {
   execCommand: (text: string) => boolean;
@@ -11,16 +7,6 @@ type WebClipboardMethods = {
 
 export function getFamilyInvitationUrl(token: string): string {
   const configuredAppUrl = process.env.EXPO_PUBLIC_APP_URL?.trim();
-  const isPreview =
-    process.env.EXPO_PUBLIC_APP_ENV === 'preview' ||
-    process.env.EXPO_PUBLIC_SUPABASE_URL === STAGING_SUPABASE_URL;
-
-  if (!configuredAppUrl && isPreview) {
-    throw new Error(
-      'L’URL de prévisualisation des invitations n’est pas configurée.'
-    );
-  }
-
   const appUrl = new URL(
     configuredAppUrl || 'https://repasensemble.expo.app'
   );
@@ -37,16 +23,6 @@ export function getFamilyInvitationUrl(token: string): string {
     appUrl.hash
   ) {
     throw new Error('L’URL de l’application doit être une origine HTTPS.');
-  }
-
-  if (
-    isPreview &&
-    appUrl.origin !== PREVIEW_APP_ORIGIN &&
-    !(process.env.EXPO_PUBLIC_APP_ENV !== 'preview' && isLocalHttp)
-  ) {
-    throw new Error(
-      'Le Preview doit utiliser son URL de site dédiée pour les invitations.'
-    );
   }
 
   return `${appUrl.origin}/invite?token=${encodeURIComponent(token)}`;

@@ -14,25 +14,13 @@ describe('isAuthorizedFamilyAdmin', () => {
 });
 
 describe('resolveInvitationAppUrl', () => {
-  it('requires the Preview origin when the function uses staging Supabase', () => {
+  it('returns the configured app origin', () => {
     expect(
       resolveInvitationAppUrl(
-        'https://repasensemble--staging.expo.app/',
-        'https://aolaidoqrhinvgpnqvhd.supabase.co'
+        'https://repasensemble.expo.app/',
+        'https://rjcspcpjeoimnmpkmgbf.supabase.co'
       )
-    ).toBe('https://repasensemble--staging.expo.app');
-    expect(() =>
-      resolveInvitationAppUrl(
-        'https://repasensemble.expo.app',
-        'https://aolaidoqrhinvgpnqvhd.supabase.co'
-      )
-    ).toThrow('Preview');
-    expect(() =>
-      resolveInvitationAppUrl(
-        'https://repasensemble--staging.expo.app',
-        'https://wrong-project.supabase.co'
-      )
-    ).toThrow('staging backend');
+    ).toBe('https://repasensemble.expo.app');
   });
 
   it('rejects insecure and non-origin app URLs', () => {

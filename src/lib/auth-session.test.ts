@@ -14,25 +14,25 @@ describe('getEmailConfirmationRedirectUrl', () => {
       getEmailConfirmationRedirectUrl(
         'web',
         'https://repasensemble.expo.app',
-        'https://repasensemble--staging.expo.app',
+        'https://example.test',
         () => 'unused',
         'invite-token'
       )
     ).toBe(
-      'https://repasensemble--staging.expo.app/confirm-email?invitation_token=invite-token'
+      'https://example.test/confirm-email?invitation_token=invite-token'
     );
   });
 
   it('carries the invitation through email confirmation and rejects other routes', () => {
     const confirmationUrl =
-      'https://repasensemble--staging.expo.app/confirm-email?invitation_token=invite-token';
+      'https://example.test/confirm-email?invitation_token=invite-token';
 
     expect(getConfirmationInvitationToken(confirmationUrl)).toBe(
       'invite-token'
     );
     expect(
       getConfirmationInvitationToken(
-        'https://repasensemble--staging.expo.app/?invitation_token=invite-token'
+        'https://example.test/?invitation_token=invite-token'
       )
     ).toBeNull();
   });

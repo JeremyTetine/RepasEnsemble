@@ -39,7 +39,6 @@ describe('family invitation share', () => {
 
   it('builds share text from a raw token', () => {
     vi.stubEnv('EXPO_PUBLIC_APP_URL', '');
-    vi.stubEnv('EXPO_PUBLIC_APP_ENV', '');
     vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', '');
 
     const text = buildFamilyInvitationShareText('abc 123');
