@@ -142,7 +142,7 @@ export function CustomTabList(props: TabListProps) {
   const isPhone = width < 700;
   const [menuOpen, setMenuOpen] = useState(false);
 
-  function goTo(path: '/explore' | '/profile' | '/aide') {
+  function goTo(path: '/explore' | '/profile' | '/aide' | '/history') {
     setMenuOpen(false);
     router.push(path as never);
   }
@@ -184,6 +184,9 @@ export function CustomTabList(props: TabListProps) {
         <View style={styles.menuCard}>
           <Pressable style={styles.menuItem} onPress={() => goTo('/explore')}>
             <Text style={styles.menuItemText}>Famille</Text>
+          </Pressable>
+          <Pressable style={styles.menuItem} onPress={() => goTo('/history')}>
+            <Text style={styles.menuItemText}>Historique</Text>
           </Pressable>
           <Pressable style={styles.menuItem} onPress={() => goTo('/profile')}>
             <Text style={styles.menuItemText}>Mon compte</Text>
