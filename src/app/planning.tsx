@@ -1,4 +1,5 @@
 import { useCurrentMember } from '@/contexts/UserContext';
+import { isReadOnlyMember } from '@/lib/member-access';
 import { SURVEY_MEALS, type MealId } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 import {
@@ -202,6 +203,7 @@ export default function PlanningScreen() {
   const serverMenus = useRef<Record<string, string>>({});
 
   const admin = currentMember?.role === 'admin';
+  const readOnly = isReadOnlyMember(currentMember);
 
   const previousWeek = useCallback(() => {
     setWeekDirection('prev');
@@ -231,6 +233,7 @@ export default function PlanningScreen() {
     changes: Partial<Response>
   ) {
     if (
+      readOnly ||
       !currentMember?.id ||
       !isSurveySlot(dayIndex, mealId) ||
       isSurveyPeriodClosed(WEEK_KEY, new Date())
@@ -539,6 +542,7 @@ export default function PlanningScreen() {
     quickStatus?: Status
   ) {
     if (
+      readOnly ||
       !currentMember?.familyId ||
       !currentMember.id ||
       !isSurveySlot(dayIndex, mealId)
@@ -604,6 +608,7 @@ export default function PlanningScreen() {
 
   async function deleteResponse(dayIndex: number, mealId: string) {
     if (
+      readOnly ||
       !currentMember?.familyId ||
       !currentMember.id ||
       !isSurveySlot(dayIndex, mealId)
@@ -660,6 +665,7 @@ export default function PlanningScreen() {
   }
 
   async function setAllResponses(status: Status) {
+    if (readOnly) return;
     if (!currentMember?.familyId || !currentMember.id) return;
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
       setFeedback({ type: 'info', message: 'Sondage clôturé : les réponses sont fermées depuis jeudi à 14 h (heure de Paris).' });
@@ -862,6 +868,14 @@ export default function PlanningScreen() {
         </View>
       ) : null}
 
+      {readOnly ? (
+        <View style={styles.notice}>
+          <Text style={styles.noticeText}>
+            Consultation seule — ton accès est en lecture seule
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.recapCard}>
         <Pressable
           style={styles.recapHeader}
@@ -895,10 +909,10 @@ export default function PlanningScreen() {
           </View>
         ))}
         <View style={styles.recapButtons}>
-          <Pressable style={[styles.recapButton, styles.recapButtonPresent]} disabled={surveyClosed || savingKey === 'all-responses'} onPress={() => void setAllResponses('present')}>
+          <Pressable style={[styles.recapButton, styles.recapButtonPresent]} disabled={readOnly || surveyClosed || savingKey === 'all-responses'} onPress={() => void setAllResponses('present')}>
             <Text style={styles.recapButtonText}>✅ Présent tout le temps</Text>
           </Pressable>
-          <Pressable style={[styles.recapButton, styles.recapButtonAbsent]} disabled={surveyClosed || savingKey === 'all-responses'} onPress={() => void setAllResponses('absent')}>
+          <Pressable style={[styles.recapButton, styles.recapButtonAbsent]} disabled={readOnly || surveyClosed || savingKey === 'all-responses'} onPress={() => void setAllResponses('absent')}>
             <Text style={styles.recapButtonText}>❌ Absent tout le temps</Text>
           </Pressable>
         </View>
@@ -1015,7 +1029,7 @@ export default function PlanningScreen() {
                               hasSavedResponse && response.status === status &&
                                 status === 'absent' && styles.quickChipAbsent,
                             ]}
-                            disabled={savingKey === responseKey}
+                            disabled={readOnly || savingKey === responseKey}
                             onPress={() =>
                               void saveResponse(dayIndex, meal.id, status)
                             }
@@ -1057,10 +1071,10 @@ export default function PlanningScreen() {
                             });
                           }}
                           onEndEditing={() => void saveResponse(dayIndex, meal.id)}
-                          editable={!surveyClosed && savingKey !== responseKey}
+                          editable={!surveyClosed && !readOnly && savingKey !== responseKey}
                           placeholder="0"
                         />
-                        {hasSavedResponse && !surveyClosed ? (
+                        {hasSavedResponse && !surveyClosed && !readOnly ? (
                           confirmDeleteKey === responseKey ? (
                             <View style={styles.confirmDeleteButtons}>
                               <Pressable
@@ -1090,7 +1104,7 @@ export default function PlanningScreen() {
                           )
                         ) : null}
                       </View>
-                      {hasSavedResponse && !surveyClosed && confirmDeleteKey === responseKey ? (
+                      {hasSavedResponse && !surveyClosed && !readOnly && confirmDeleteKey === responseKey ? (
                         <Text style={styles.confirmDeleteText}>
                           Supprimer ta réponse pour ce repas ?
                         </Text>

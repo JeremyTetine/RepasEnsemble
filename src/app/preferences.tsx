@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useCurrentMember } from '@/contexts/UserContext';
+import { isReadOnlyMember } from '@/lib/member-access';
+import { showAppAlert } from '@/components/app-alert';
 import { supabase } from '@/lib/supabase';
 
 function splitValues(value: string) {
@@ -24,6 +25,7 @@ function splitValues(value: string) {
 
 export default function PreferencesScreen() {
   const { currentMember } = useCurrentMember();
+  const readOnly = isReadOnlyMember(currentMember);
   const [preferences, setPreferences] = useState('');
   const [allergies, setAllergies] = useState('');
   const [dislikes, setDislikes] = useState('');
@@ -58,7 +60,7 @@ export default function PreferencesScreen() {
         if (error.code === 'PGRST205') {
           setMigrationUnavailable(true);
         } else {
-          Alert.alert(
+          showAppAlert(
             'Préférences indisponibles',
             error.message || 'Impossible de charger les préférences.'
           );
@@ -72,6 +74,7 @@ export default function PreferencesScreen() {
   }, [currentMember?.familyId, currentMember?.id]);
 
   async function save() {
+    if (readOnly) return;
     if (!currentMember?.familyId || !currentMember.id) return;
 
     setSaving(true);
@@ -92,9 +95,9 @@ export default function PreferencesScreen() {
         );
 
       if (error) throw error;
-      Alert.alert('Préférences enregistrées', 'Tes préférences sont synchronisées.');
+      showAppAlert('Préférences enregistrées', 'Tes préférences sont synchronisées.');
     } catch (error: any) {
-      Alert.alert(
+      showAppAlert(
         'Sauvegarde impossible',
         error.message || 'Vérifie que la migration des préférences est appliquée.'
       );
@@ -139,12 +142,18 @@ export default function PreferencesScreen() {
           </View>
         ) : (
         <View style={styles.card}>
+          {readOnly ? (
+            <Text style={styles.readOnlyNotice}>
+              Consultation seule — ton accès est en lecture seule
+            </Text>
+          ) : null}
           <Text style={styles.label}>Préférences</Text>
           <TextInput
             style={styles.input}
             value={preferences}
             onChangeText={setPreferences}
             placeholder="Exemple : légumes, poisson"
+            editable={!readOnly}
           />
 
           <Text style={styles.label}>Allergies</Text>
@@ -153,6 +162,7 @@ export default function PreferencesScreen() {
             value={allergies}
             onChangeText={setAllergies}
             placeholder="Exemple : arachides"
+            editable={!readOnly}
           />
 
           <Text style={styles.label}>Aliments évités</Text>
@@ -161,6 +171,7 @@ export default function PreferencesScreen() {
             value={dislikes}
             onChangeText={setDislikes}
             placeholder="Exemple : champignons"
+            editable={!readOnly}
           />
 
           <Text style={styles.label}>Restrictions alimentaires</Text>
@@ -169,6 +180,7 @@ export default function PreferencesScreen() {
             value={restrictions}
             onChangeText={setRestrictions}
             placeholder="Exemple : végétarien, halal"
+            editable={!readOnly}
           />
 
           <Text style={styles.label}>Notes</Text>
@@ -179,19 +191,22 @@ export default function PreferencesScreen() {
             placeholder="Informations utiles"
             multiline
             textAlignVertical="top"
+            editable={!readOnly}
           />
 
-          <Pressable
-            style={[styles.saveButton, saving && styles.disabled]}
-            onPress={save}
-            disabled={saving}
-          >
-            {saving ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.saveText}>Enregistrer</Text>
-            )}
-          </Pressable>
+          {!readOnly ? (
+            <Pressable
+              style={[styles.saveButton, saving && styles.disabled]}
+              onPress={save}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveText}>Enregistrer</Text>
+              )}
+            </Pressable>
+          ) : null}
         </View>
         )}
       </ScrollView>
@@ -237,6 +252,12 @@ const styles = StyleSheet.create({
     color: '#24352B',
   },
   textArea: { minHeight: 100 },
+  readOnlyNotice: {
+    color: '#6B655C',
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 14,
+  },
   saveButton: {
     backgroundColor: '#57534E',
     padding: 16,

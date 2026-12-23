@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 const SECTIONS = [
   {
     title: '1. Crée ton compte',
-    body: 'Sur la page d’accueil, clique sur « Inscris-toi », puis indique ton prénom, ton adresse e-mail et un mot de passe. Tu recevras un e-mail de confirmation, pense a regarder tes courriers indesirables (spams).',
+    body: 'Sur la page d’accueil, clique sur « Inscris-toi », puis indique ton prénom, ton adresse e-mail et un mot de passe. Tu recevras un e-mail de confirmation, pense a regarder tes courriers indesirables (spams). Le bouton « Continuer avec Google » permet aussi de créer ton compte ou te connecter en un geste (s’il affiche un message d’indisponibilité, utilise l’e-mail et le mot de passe).',
   },
   {
     title: '2. Crée ta famille, ou rejoins celle d’un proche',

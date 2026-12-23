@@ -521,6 +521,20 @@ export default function InvitationsScreen() {
     );
   }
 
+  if (!currentMember || currentMember.role !== 'admin') {
+    return (
+      <SafeAreaView style={styles.center}>
+        <Text style={styles.emptyTitle}>Accès réservé</Text>
+        <Text style={styles.emptyText}>
+          Seul l’administrateur de la famille peut gérer les invitations.
+        </Text>
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Text style={styles.backText}>‹ Retour</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -632,6 +646,7 @@ export default function InvitationsScreen() {
               </Text>
             ) : null}
 
+            <Text style={styles.label}>Adresse e-mail du membre</Text>
             <TextInput
               style={styles.emailInput}
               value={invitedEmail}
@@ -942,6 +957,12 @@ const styles = StyleSheet.create({
     color: '#78847B',
     marginTop: 8,
     marginBottom: 20,
+  },
+  label: {
+    color: '#24352B',
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 8,
   },
   emailInput: {
     backgroundColor: '#FFFFFF',

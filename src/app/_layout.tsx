@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AppAlertHost } from '@/components/app-alert';
 import AppTabs from '@/components/app-tabs';
 import { FoodAnimation } from '@/components/food-animation';
 import { InstallPrompt } from '@/components/install-prompt';
@@ -106,6 +107,8 @@ async function readCachedMember(): Promise<FamilyMember | null> {
         name: parsed.name,
         role: parsed.role === 'admin' ? 'admin' : 'member',
         familyId: parsed.familyId,
+        accessRole:
+          typeof parsed.accessRole === 'string' ? parsed.accessRole : undefined,
       };
     }
   } catch {
@@ -1005,6 +1008,7 @@ export default function TabLayout() {
           }}
         >
           <AnimatedSplashOverlay />
+          <AppAlertHost />
 
         {passwordRecoveryState.status !== 'idle' &&
         passwordRecoveryState.status !== 'checking' ? (

@@ -1,8 +1,10 @@
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCurrentMember } from '@/contexts/UserContext';
+import { showAppAlert } from '@/components/app-alert';
+import { isReadOnlyMember } from '@/lib/member-access';
 import { signOutCurrentSession } from '@/lib/auth-session';
 import { showLogoutFeedback } from '@/lib/logout-feedback';
 import { supabase } from '@/lib/supabase';
@@ -10,6 +12,7 @@ import { useEffect, useState } from 'react';
 
 export default function ProfileScreen() {
   const { currentMember, setCurrentMember, authUserId } = useCurrentMember();
+  const readOnly = isReadOnlyMember(currentMember);
   const [signingOut, setSigningOut] = useState(false);
   const [birthDate, setBirthDate] = useState('');
   const [birthMessage, setBirthMessage] = useState('');
@@ -32,6 +35,7 @@ const { data: nutrition } = await supabase.from('user_nutrition_settings').selec
     return () => { mounted = false; };
   }, [currentMember?.id]);
   async function saveBirthDate() {
+    if (readOnly) return;
     const match = birthDate.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     if (!match) { setBirthMessage('Format attendu : jour/mois/année, par exemple 05/03/1998.'); return; }
     const iso = match[3] + '-' + match[2] + '-' + match[1];
@@ -39,6 +43,7 @@ const { data: nutrition } = await supabase.from('user_nutrition_settings').selec
     setBirthMessage(error ? 'Enregistrement impossible, réessaie.' : 'Date de naissance enregistrée. Seule ta famille la verra, dans le calendrier.');
   }
 async function saveNutritionSettings() {
+    if (readOnly) return;
     if (!authUserId) { setNutritionMessage('Reconnecte-toi pour enregistrer.'); return; }
     const value = dailyKcal.trim() === '' ? null : Number(dailyKcal);
     if (value !== null && (!Number.isInteger(value) || value < 800 || value > 6000)) {
@@ -85,7 +90,7 @@ async function saveNutritionSettings() {
       setNotifMessage('Activation impossible : ' + (erreur instanceof Error ? erreur.name + ' ' + erreur.message : String(erreur)));
     }
   }  async function deleteAccount() {
-    Alert.alert(
+    showAppAlert(
       'Supprimer définitivement ton compte ?',
       'Cette action retire ton accès et ton membre actuel.',
       [
@@ -96,7 +101,7 @@ async function saveNutritionSettings() {
           onPress: async () => {
             const { data: session } = await supabase.auth.getSession();
             if (!session.session) {
-              Alert.alert('Session requise', 'Reconnecte-toi.');
+              showAppAlert('Session requise', 'Reconnecte-toi.');
               return;
             }
 
@@ -121,7 +126,7 @@ async function saveNutritionSettings() {
               setCurrentMember(null);
               router.replace('/');
             } catch (error: any) {
-              Alert.alert(
+              showAppAlert(
                 'Suppression impossible',
                 error.message || 'La fonction de suppression n’est pas encore configurée.'
               );
@@ -204,24 +209,28 @@ async function saveNutritionSettings() {
           </Text>
         </View>
           <Text style={styles.label}>Date de naissance (visible par ta famille)</Text>
-          <TextInput style={styles.input} value={birthDate} onChangeText={setBirthDate} placeholder='jj/mm/aaaa' placeholderTextColor='#9AA79D' keyboardType='numbers-and-punctuation' />
-          <Pressable style={styles.saveButton} onPress={() => void saveBirthDate()}>
-            <Text style={styles.saveText}>Enregistrer ma date de naissance</Text>
-          </Pressable>
+          <TextInput style={styles.input} value={birthDate} onChangeText={setBirthDate} placeholder='jj/mm/aaaa' placeholderTextColor='#9AA79D' keyboardType='numbers-and-punctuation' editable={!readOnly} />
+          {!readOnly ? (
+            <Pressable style={styles.saveButton} onPress={() => void saveBirthDate()}>
+              <Text style={styles.saveText}>Enregistrer ma date de naissance</Text>
+            </Pressable>
+          ) : null}
           {birthMessage ? <Text style={styles.birthMessage}>{birthMessage}</Text> : null}
 <Text style={styles.label}>Mon besoin journalier (privé, facultatif)</Text>
           <Text style={styles.hint}>Sert seulement à comparer les repas à ton besoin, en kcal et en kJ. Ta famille ne le voit pas. Repère indicatif, pas un avis médical.</Text>
-          <TextInput style={styles.input} value={dailyKcal} onChangeText={setDailyKcal} placeholder='Ex. : 2200 kcal' placeholderTextColor='#9AA79D' keyboardType='number-pad' />
+          <TextInput style={styles.input} value={dailyKcal} onChangeText={setDailyKcal} placeholder='Ex. : 2200 kcal' placeholderTextColor='#9AA79D' keyboardType='number-pad' editable={!readOnly} />
           <View style={styles.unitRow}>
             {[{ id: 'both' as const, label: 'kcal et kJ' }, { id: 'kcal' as const, label: 'kcal seulement' }, { id: 'kj' as const, label: 'kJ seulement' }].map(item => (
-              <Pressable key={item.id} accessibilityRole='button' accessibilityState={{ selected: preferredUnit === item.id }} onPress={() => setPreferredUnit(item.id)} style={[styles.unitChoice, preferredUnit === item.id && styles.unitChoiceSelected]}>
+              <Pressable key={item.id} accessibilityRole='button' accessibilityState={{ selected: preferredUnit === item.id }} onPress={() => !readOnly && setPreferredUnit(item.id)} style={[styles.unitChoice, preferredUnit === item.id && styles.unitChoiceSelected, readOnly && { opacity: 0.6 }]}>
                 <Text style={[styles.unitText, preferredUnit === item.id && styles.unitTextSelected]}>{item.label}</Text>
               </Pressable>
             ))}
           </View>
-          <Pressable style={styles.saveButton} onPress={() => void saveNutritionSettings()}>
-            <Text style={styles.saveText}>Enregistrer mon besoin journalier</Text>
-          </Pressable>
+          {!readOnly ? (
+            <Pressable style={styles.saveButton} onPress={() => void saveNutritionSettings()}>
+              <Text style={styles.saveText}>Enregistrer mon besoin journalier</Text>
+            </Pressable>
+          ) : null}
           {nutritionMessage ? <Text style={styles.birthMessage}>{nutritionMessage}</Text> : null}
           <Text style={styles.label}>Notifications sur cet appareil</Text>
           <Text style={styles.hint}>Rappel dimanche 20 h et jeudi 10 h, seulement si tes 14 reponses ne sont pas finies. Sur iPhone, installe d abord le site sur ton ecran d accueil.</Text>

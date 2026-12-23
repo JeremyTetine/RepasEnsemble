@@ -1,4 +1,5 @@
 import { useCurrentMember } from '@/contexts/UserContext';
+import { isReadOnlyMember } from '@/lib/member-access';
 import { useEffect, useState } from 'react';
 import {
   View,
@@ -31,6 +32,7 @@ type FoodPreferenceRow = {
 };
 export default function FamilyScreen() {
   const { currentMember, setCurrentMember } = useCurrentMember();
+  const readOnly = isReadOnlyMember(currentMember);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [foodPreferences, setFoodPreferences] = useState<FoodPreferenceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,7 +132,7 @@ export default function FamilyScreen() {
       setNotice("L'administrateur ne peut pas être retiré pour le moment.");
       return;
     }
-    if (currentMember.role !== 'admin') {
+    if (readOnly || currentMember.role !== 'admin') {
       setNotice("Seul l'administrateur peut retirer un membre.");
       return;
     }
@@ -271,7 +273,7 @@ export default function FamilyScreen() {
                           ? 'Administrateur'
                           : 'Membre'}
                     </Text>
-                    {member.role !== 'admin' &&
+                    {!readOnly && member.role !== 'admin' &&
                       currentMember?.role === 'admin' &&
                       (pendingRemove === member.id ? (
                         <View style={styles.confirmRow}>

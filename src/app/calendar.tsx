@@ -1,5 +1,7 @@
 import CalendarDateTimeFields from '@/components/calendar-date-time-fields';
+import { showAppAlert } from '@/components/app-alert';
 import { useCurrentMember } from '@/contexts/UserContext';
+import { isReadOnlyMember } from '@/lib/member-access';
 import {
     addCalendarMonths,
     formatDateKey,
@@ -19,7 +21,6 @@ import { supabase } from '@/lib/supabase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     Modal,
     Pressable,
     ScrollView,
@@ -152,6 +153,7 @@ export default function CalendarScreen() {
     createDraft(todayKey, currentMember?.id || null)
   );
   const isAdmin = currentMember?.role === 'admin';
+  const readOnly = isReadOnlyMember(currentMember);
   const visibleDays =
     mode === 'month' ? getMonthGrid(visibleDate) : getWeekDays(parseCalendarDateTime(selectedDateKey));
   const monthLabel = visibleDate.toLocaleDateString('fr-FR', {
@@ -306,6 +308,7 @@ export default function CalendarScreen() {
   }
 
   function openCreateEvent(date = selectedDateKey) {
+    if (readOnly) return;
     setSelectedEvent(null);
     setEditingEventId(null);
     setDraft(createDraft(date, currentMember?.id || null));
@@ -320,6 +323,7 @@ export default function CalendarScreen() {
   }
 
   function openEditEvent(event: FamilyEvent) {
+    if (readOnly) return;
     setSelectedEvent(event);
     setEditingEventId(event.id);
     setDraft({
@@ -341,7 +345,7 @@ export default function CalendarScreen() {
   }
 
   async function saveEvent() {
-    if (savingRef.current) return;
+    if (readOnly || savingRef.current) return;
     setSaveError(null);
     setSaveNotice(null);
 
@@ -428,7 +432,7 @@ export default function CalendarScreen() {
   }
 
   function confirmDeleteEvent(event: FamilyEvent) {
-    Alert.alert(
+    showAppAlert(
       'Supprimer cet événement ?',
       'Cette action est définitive pour tous les membres de la famille.',
       [
@@ -443,7 +447,7 @@ export default function CalendarScreen() {
   }
 
   async function deleteEvent(event: FamilyEvent) {
-    if (!familyId) return;
+    if (readOnly || !familyId) return;
     setSaving(true);
     try {
       const { data, error } = await supabase
@@ -462,7 +466,7 @@ export default function CalendarScreen() {
       setSelectedEvent(null);
       await loadCalendar();
     } catch (error) {
-      Alert.alert('Suppression impossible', errorMessage(error));
+      showAppAlert('Suppression impossible', errorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -478,7 +482,7 @@ export default function CalendarScreen() {
   }
 
   function canManageEvent(event: FamilyEvent) {
-    return isAdmin || event.created_by === authUserId;
+    return !readOnly && (isAdmin || event.created_by === authUserId);
   }
 
   function renderEventCard(event: FamilyEvent) {
@@ -541,13 +545,15 @@ export default function CalendarScreen() {
       return (
         <View style={styles.emptyDay}>
           <Text style={styles.emptyDayText}>Aucun événement prévu ce jour.</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openCreateEvent(dateKey)}
-            style={styles.emptyDayAction}
-          >
-            <Text style={styles.emptyDayActionText}>Ajouter un événement</Text>
-          </Pressable>
+          {!readOnly ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openCreateEvent(dateKey)}
+              style={styles.emptyDayAction}
+            >
+              <Text style={styles.emptyDayActionText}>Ajouter un événement</Text>
+            </Pressable>
+          ) : null}
         </View>
       );
     }
@@ -769,13 +775,15 @@ export default function CalendarScreen() {
               {(eventsByDate.get(selectedDateKey) || []).length} événement(s)
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openCreateEvent()}
-            style={styles.addButton}
-          >
-            <Text style={styles.addButtonText}>+ Ajouter</Text>
-          </Pressable>
+          {!readOnly ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openCreateEvent()}
+              style={styles.addButton}
+            >
+              <Text style={styles.addButtonText}>+ Ajouter</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {renderDayEvents(selectedDateKey)}
