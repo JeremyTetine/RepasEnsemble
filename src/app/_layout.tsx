@@ -204,6 +204,15 @@ export default function TabLayout() {
     // Retour du consentement Google : crée la session si l'URL
     // contient les tokens OAuth.
     void consumeWebOAuthCallback();
+    // Enregistre le Service Worker au démarrage pour que les
+    // notifications push soient prêtes sans attendre le premier clic.
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator
+    ) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   }, []);
 
   function getAuthErrorMessage(error: any, action: 'login' | 'signup' | 'reset') {

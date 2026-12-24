@@ -69,6 +69,10 @@ async function saveNutritionSettings() {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') { setNotifMessage('Notifications refusees. Tu peux les autoriser dans les reglages du navigateur.'); return; }
       const registration = await navigator.serviceWorker.register('/sw.js');
+      // subscribe() exige un worker actif : ready résout quand le
+      // Service Worker a fini de s'activer (évite le AbortError
+      // « no active Service Worker » quand on souscrit trop tôt).
+      await navigator.serviceWorker.ready;
       const clePublique = 'BFKr-7xWZqPXuR4TWPD6h_mqWz4oVX03Rlbcbin6KifMSj7cd2QF83OTpmsQFXagOGWr6LG9nLyFA04Au-pTD-A';
       const padding = '='.repeat((4 - (clePublique.length % 4)) % 4);
       const base64 = (clePublique + padding).replace(/-/g, '+').replace(/_/g, '/');
