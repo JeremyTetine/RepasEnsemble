@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { unstable_createElement } from 'react-native-web';
 import { addMinutesToTime } from '@/lib/calendar';
 import type { CalendarDateTimeFieldsProps } from './calendar-date-time-fields.types';
 
@@ -12,15 +13,38 @@ export default function CalendarDateTimeFields({
 }: CalendarDateTimeFieldsProps) {
   return (
     <View>
-      <Text style={styles.label}>Date · format AAAA-MM-JJ</Text>
-      <TextInput
-        accessibilityLabel="Date de l’événement"
-        style={styles.input}
-        value={date}
-        onChangeText={onChangeDate}
-        placeholder="AAAA-MM-JJ"
-        autoCapitalize="none"
-      />
+      <Text style={styles.label}>Date</Text>
+      {Platform.OS === 'web' ? (
+        unstable_createElement('input', {
+          type: 'date',
+          value: date,
+          onChange: (event: { target: { value: string } }) =>
+            onChangeDate(event.target.value),
+          'aria-label': 'Date de l’événement',
+          style: {
+            display: 'block',
+            width: '100%',
+            boxSizing: 'border-box',
+            minHeight: 48,
+            backgroundColor: '#F7F8F4',
+            borderRadius: 12,
+            border: '1px solid #D5EDF1',
+            padding: '9px 13px',
+            color: '#24352B',
+            fontSize: 15,
+            fontFamily: 'inherit',
+          },
+        })
+      ) : (
+        <TextInput
+          accessibilityLabel="Date de l’événement"
+          style={styles.input}
+          value={date}
+          onChangeText={onChangeDate}
+          placeholder="AAAA-MM-JJ"
+          autoCapitalize="none"
+        />
+      )}
       <Text style={styles.label}>Heure · format HH:MM</Text>
       <View style={styles.row}>
         <TextInput
