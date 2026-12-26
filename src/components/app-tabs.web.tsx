@@ -9,7 +9,6 @@ import {
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -54,7 +53,7 @@ export default function AppTabs() {
             <TabButton>Calendrier</TabButton>
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
-            <TabButton>Historique</TabButton>
+            <HiddenTabButton>Historique</HiddenTabButton>
           </TabTrigger>
           {/* Recettes, courses et stock ont migré vers
               Recettes Ensemble : routes supprimées. */}
@@ -153,8 +152,8 @@ export function CustomTabList(props: TabListProps) {
         <Pressable accessibilityRole="button" accessibilityLabel="Voir la carte mentale du site" onPress={() => router.push('/carte' as never)} style={styles.brandText}>
           <ThemedText type="smallBold">🍽️ Repas Ensemble</ThemedText>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir Recettes Ensemble" onPress={() => void Linking.openURL('https://recettesensemble.expo.app')} style={[styles.modeButton, styles.modeButtonRecettes]}>
-          <Text style={styles.modeButtonText}>📖 Recettes</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voir l'historique des repas" onPress={() => router.push('/history' as never)} style={[styles.modeButton, styles.modeButtonHistorique]}>
+          <Text style={styles.modeButtonText}>Historique</Text>
         </Pressable>
 
         {isPhone ? (
@@ -264,7 +263,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modeButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-  modeButtonRecettes: { backgroundColor: '#F8D9E4' },
+  modeButtonHistorique: { backgroundColor: '#DCE8DD' },
   modeButtonRepas: { backgroundColor: '#F3E2C4' },
   modeButtonText: { color: '#24352B', fontSize: 14, fontWeight: '800' },
   pressed: {
