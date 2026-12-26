@@ -1,4 +1,8 @@
 import { useCurrentMember } from '@/contexts/UserContext';
+import {
+  birthdayGuestSuggestion,
+  birthdayMembersOn,
+} from '@/lib/birthdays';
 import { isReadOnlyMember } from '@/lib/member-access';
 import { SURVEY_MEALS, type MealId } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
@@ -79,6 +83,7 @@ type WeekEventRow = {
 };
 
 type BirthdayRow = {
+  id: string;
   name: string;
   birth_date: string | null;
 };
@@ -262,6 +267,50 @@ export default function PlanningScreen() {
     return () => clearTimeout(timer);
   }, [flashMealKey]);
 
+  // Pré-remplit les invités suggérés par les anniversaires du jour :
+  // un brouillon par repas concerné, jamais par-dessus une réponse
+  // existante (brouillon ou enregistrée). Le brouillon n'est persisté
+  // que si la personne enregistre ensuite sa présence.
+  useEffect(() => {
+    if (readOnly || !currentMember?.id || memberBirthdays.length === 0) {
+      return;
+    }
+    const suggestions: {
+      dayIndex: number;
+      mealId: string;
+      guests: number;
+    }[] = [];
+    for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
+      const dayKey = addDaysToKey(WEEK_KEY, dayIndex);
+      const guests = birthdayGuestSuggestion(
+        memberBirthdays,
+        dayKey,
+        currentMember.id
+      );
+      if (guests <= 0) continue;
+      for (const slotMeal of getSurveyMealsForDay(dayIndex)) {
+        suggestions.push({ dayIndex, mealId: slotMeal.id, guests });
+      }
+    }
+    if (suggestions.length === 0) return;
+    setResponses(previous => {
+      let changed = false;
+      const next = { ...previous };
+      for (const suggestion of suggestions) {
+        const key = `${suggestion.dayIndex}-${suggestion.mealId}-${currentMember.id}`;
+        if (key in next) continue;
+        next[key] = {
+          status: 'uncertain',
+          guests: suggestion.guests,
+          mealWish: '',
+        };
+        dirtyResponseKeys.current.add(key);
+        changed = true;
+      }
+      return changed ? next : previous;
+    });
+  }, [memberBirthdays, currentMember?.id, readOnly, WEEK_KEY]);
+
   // Rafraîchit l'heure courante sans faire dériver la semaine affichée,
   // pour que la clôture du jeudi 14 h soit prise en compte à l'écran.
   useEffect(() => {
@@ -307,7 +356,7 @@ export default function PlanningScreen() {
 
             supabase
               .from('family_members')
-              .select('name, birth_date')
+              .select('id, name, birth_date')
               .eq('family_id', currentMember.familyId),
           ]);
 
@@ -798,6 +847,20 @@ export default function PlanningScreen() {
         Bonjour{currentMember?.name ? ` ${currentMember.name}` : ''} !
       </Text>
 
+      {todayIndex >= 0 ? (
+        <View style={styles.todayMenuCard}>
+          <Text style={styles.todayMenuTitle}>🍽️ Menu du jour</Text>
+          {SURVEY_MEALS.map(meal => {
+            const dish = (menus[`${todayIndex}-${meal.id}`] || '').trim();
+            return (
+              <Text key={meal.id} style={styles.todayMenuLine}>
+                {meal.label} : {dish || 'à définir'}
+              </Text>
+            );
+          })}
+        </View>
+      ) : null}
+
       {menuShareMessage ? (
         <View style={styles.menuShareCard}>
           <Text style={styles.menuShareTitle}>📤 Partager le menu de la semaine</Text>
@@ -936,6 +999,11 @@ export default function PlanningScreen() {
             getSurveyMealsForDay(dayIndex).some(slotMeal => slotMeal.id === meal.id)
           );
           const dayKey = addDaysToKey(week.startKey, dayIndex);
+          const birthdaysToday = birthdayMembersOn(
+            memberBirthdays,
+            dayKey,
+            currentMember?.id
+          );
           const dayLabels = [
             ...weekEvents
               .filter(event => event.event_date === dayKey)
@@ -1052,6 +1120,16 @@ export default function PlanningScreen() {
                       {dayLabels.length > 0 && (response.guests || 0) === 0 ? (
                         <Text style={styles.eventGuestsHint}>
                           🎉 {dayLabels.join(' · ')} : pense aux invités de l’événement.
+                        </Text>
+                      ) : null}
+                      {birthdaysToday.length > 0 &&
+                      (response.guests || 0) === 0 ? (
+                        <Text style={styles.eventGuestsHint}>
+                          🎂 {birthdaysToday.map(member => member.name).join(', ')} :
+                          {' '}
+                          {birthdaysToday.length} invité
+                          {birthdaysToday.length > 1 ? 's' : ''} suggéré
+                          {birthdaysToday.length > 1 ? 's' : ''}, ajuste si besoin.
                         </Text>
                       ) : null}
                       <View style={styles.mealExtrasRow}>
@@ -1318,6 +1396,22 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 10,
   },
+  todayMenuCard: {
+    backgroundColor: '#FFF6E0',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EAD9B8',
+    padding: 14,
+    marginBottom: 12,
+    gap: 4,
+  },
+  todayMenuTitle: {
+    color: '#A16207',
+    fontWeight: '800',
+    fontSize: 15,
+    marginBottom: 2,
+  },
+  todayMenuLine: { color: '#24352B', fontSize: 14, fontWeight: '600' },
   feedback: {
     flexDirection: 'row',
     alignItems: 'center',

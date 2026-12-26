@@ -79,6 +79,7 @@ export default function AppTabs() {
       <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="invitations" options={{ href: null }} />
       <Tabs.Screen name="invite" options={{ href: null }} />
+      <Tabs.Screen name="stats" options={{ href: null }} />
       <Tabs.Screen name="confirm-login" options={{ href: null }} />
       <Tabs.Screen name="confirm-email" options={{ href: null }} />
       <Tabs.Screen name="reset-password" options={{ href: null }} />

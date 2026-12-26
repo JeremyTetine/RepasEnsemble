@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -20,6 +22,7 @@ import {
   HistoryWeek,
 } from '@/lib/history';
 import { getParisWeek } from '@/lib/week';
+import { buildHistoryCsv, buildHistoryPrintHtml } from '@/lib/history-export';
 import { supabase } from '@/lib/supabase';
 
 const DAY_INDEXES = [0, 1, 2, 3, 4, 5, 6];
@@ -177,6 +180,31 @@ export default function HistoryScreen() {
     void Promise.resolve().then(load);
   }, [load]);
 
+  function exportCsv() {
+    const csv = buildHistoryCsv(weeks);
+    if (Platform.OS === 'web') {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'historique-repas.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    void Share.share({ message: csv });
+  }
+
+  function exportPdf() {
+    if (Platform.OS !== 'web' || weeks.length === 0) return;
+    const win = window.open('', '_blank');
+    if (!win) return;
+    win.document.write(buildHistoryPrintHtml(weeks));
+    win.document.close();
+    win.focus();
+    win.print();
+  }
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -197,6 +225,34 @@ export default function HistoryScreen() {
           Retrouve les plats servis et le nombre de convives des périodes
           précédentes.
         </Text>
+
+        {weeks.length > 0 ? (
+          <View style={styles.exportRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={exportCsv}
+              style={styles.exportButton}
+            >
+              <Text style={styles.exportButtonText}>⬇ CSV</Text>
+            </Pressable>
+            {Platform.OS === 'web' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={exportPdf}
+                style={styles.exportButton}
+              >
+                <Text style={styles.exportButtonText}>🖨 PDF</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/stats' as never)}
+              style={styles.exportButton}
+            >
+              <Text style={styles.exportButtonText}>📊 Stats</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {upcoming.map(week => (
           <View key={week.weekStart} style={styles.weekCard}>
@@ -390,6 +446,14 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   weekMeta: { color: '#78847B', fontSize: 12, marginTop: 5, marginBottom: 10 },
+  exportRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  exportButton: {
+    backgroundColor: '#F3E7C8',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  exportButtonText: { color: '#A16207', fontWeight: '800', fontSize: 13 },
   table: {
     borderWidth: 1,
     borderColor: '#F3E7C8',
