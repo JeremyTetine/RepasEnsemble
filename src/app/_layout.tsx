@@ -1,4 +1,5 @@
 import * as Linking from 'expo-linking';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   DarkTheme,
   DefaultTheme,
@@ -1199,6 +1200,12 @@ export default function TabLayout() {
             </Pressable>
           </ScrollView>
         ) : (
+          <LinearGradient
+            colors={['#FFF8E6', '#FFE3B8', '#FFCB8F']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.loginGradient}
+          >
           <ScrollView
             contentContainerStyle={styles.loginContainer}
             keyboardShouldPersistTaps="handled"
@@ -1206,7 +1213,8 @@ export default function TabLayout() {
             <FoodAnimation />
 
             <Text style={styles.title}>
-              Repas Ensemble
+              <Text style={styles.titleWarm}>Repas</Text>
+              <Text style={styles.titleGreen}> Ensemble</Text>
             </Text>
 
             <Text style={styles.tagline}>
@@ -1215,12 +1223,15 @@ export default function TabLayout() {
 
             <View style={styles.valueChips}>
               {[
-                '✅ Présences en 1 tap',
-                '🍽️ Menus choisis ensemble',
-                '🛒 Courses automatiques',
+                { text: '✅ Présences en 1 tap', bg: '#E4F3EA', border: '#B4DCC3', color: '#2E7D5B' },
+                { text: '🍽️ Menus choisis ensemble', bg: '#E2EFFE', border: '#B4CFF2', color: '#2F6391' },
+                { text: '🛒 Courses automatiques', bg: '#FFF1D6', border: '#F0CC8E', color: '#A05E0B' },
               ].map(chip => (
-                <View key={chip} style={styles.valueChip}>
-                  <Text style={styles.valueChipText}>{chip}</Text>
+                <View
+                  key={chip.text}
+                  style={[styles.valueChip, { backgroundColor: chip.bg, borderColor: chip.border }]}
+                >
+                  <Text style={[styles.valueChipText, { color: chip.color }]}>{chip.text}</Text>
                 </View>
               ))}
             </View>
@@ -1327,6 +1338,7 @@ export default function TabLayout() {
               <Pressable
                 style={[
                   styles.loginButton,
+                  styles.loginButtonGradientWrap,
                   connecting && styles.disabledButton,
                 ]}
                 onPress={authMode === 'login' ? login : signup}
@@ -1335,11 +1347,18 @@ export default function TabLayout() {
                 {connecting ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.loginButtonText}>
-                    {authMode === 'login'
-                      ? 'Se connecter'
-                      : 'Créer mon compte'}
-                  </Text>
+                  <LinearGradient
+                    colors={['#F6A21E', '#D97706']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.loginButtonGradient}
+                  >
+                    <Text style={styles.loginButtonText}>
+                      {authMode === 'login'
+                        ? 'Se connecter'
+                        : 'Créer mon compte'}
+                    </Text>
+                  </LinearGradient>
                 )}
               </Pressable>
 
@@ -1461,6 +1480,7 @@ export default function TabLayout() {
               Ta famille, tes repas, tes moments partagés ❤️
             </Text>
           </ScrollView>
+          </LinearGradient>
         )}
         </PasswordRecoveryContext.Provider>
       </UserContext.Provider>
@@ -1476,9 +1496,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF3E8',
     padding: 22,
   },
+  loginGradient: {
+    flex: 1,
+  },
   loginContainer: {
     flexGrow: 1,
-    backgroundColor: '#FAF3E8',
+    backgroundColor: 'transparent',
     padding: 22,
     justifyContent: 'center',
     alignSelf: 'center',
@@ -1495,6 +1518,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#24352B',
     textAlign: 'center',
+  },
+  titleWarm: {
+    color: '#B45309',
+  },
+  titleGreen: {
+    color: '#0F766E',
   },
   tagline: {
     color: '#6B5B45',
@@ -1768,6 +1797,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 5,
     paddingHorizontal: 24,
+  },
+  loginButtonGradientWrap: {
+    backgroundColor: 'transparent',
+    padding: 0,
+    paddingHorizontal: 0,
+    overflow: 'hidden',
+  },
+  loginButtonGradient: {
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    width: '100%',
   },
   disabledButton: {
     opacity: 0.6,

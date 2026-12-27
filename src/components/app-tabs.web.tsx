@@ -49,12 +49,24 @@ export default function AppTabs() {
               <TabButton>Famille</TabButton>
             </TabTrigger>
           )}
-          <TabTrigger name="calendar" href="/calendar" asChild>
-            <TabButton>Calendrier</TabButton>
-          </TabTrigger>
-          <TabTrigger name="history" href="/history" asChild>
-            <HiddenTabButton>Historique</HiddenTabButton>
-          </TabTrigger>
+          {isPhone ? (
+            <TabTrigger name="calendar" href="/calendar" asChild>
+              <HiddenTabButton>Calendrier</HiddenTabButton>
+            </TabTrigger>
+          ) : (
+            <TabTrigger name="calendar" href="/calendar" asChild>
+              <TabButton>Calendrier</TabButton>
+            </TabTrigger>
+          )}
+          {isPhone ? (
+            <TabTrigger name="history" href="/history" asChild>
+              <TabButton>Historique</TabButton>
+            </TabTrigger>
+          ) : (
+            <TabTrigger name="history" href="/history" asChild>
+              <HiddenTabButton>Historique</HiddenTabButton>
+            </TabTrigger>
+          )}
           {/* Recettes, courses et stock ont migré vers
               Recettes Ensemble : routes supprimées. */}
           <TabTrigger name="aide" href={'/aide' as never} asChild>
@@ -114,11 +126,7 @@ export function TabButton({
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
         style={[styles.tabButtonView, isFocused && styles.focusedButtonView]}
       >
-        <ThemedText
-          type="small"
-          themeColor={isFocused ? 'text' : 'textSecondary'}
-          style={isFocused ? styles.focusedText : undefined}
-        >
+        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'} style={[styles.tabLabel, isFocused && styles.focusedText]}>
           {children}
         </ThemedText>
       </ThemedView>
@@ -144,20 +152,22 @@ export function CustomTabList(props: TabListProps) {
   const isPhone = width < 700;
   const [menuOpen, setMenuOpen] = useState(false);
 
-  function goTo(path: '/explore' | '/profile' | '/aide' | '/history') {
+  function goTo(path: '/explore' | '/calendar' | '/profile' | '/aide') {
     setMenuOpen(false);
     router.push(path as never);
   }
 
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
+      <ThemedView type="backgroundElement" style={[styles.innerContainer, isPhone && styles.innerContainerPhone]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Voir la carte mentale du site" onPress={() => router.push('/carte' as never)} style={styles.brandText}>
-          <ThemedText type="smallBold">🍽️ Repas Ensemble</ThemedText>
+          <ThemedText type="smallBold" style={styles.brandLabel}>🍽️ Repas Ensemble</ThemedText>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Voir l'historique des repas" onPress={() => router.push('/history' as never)} style={[styles.modeButton, styles.modeButtonHistorique]}>
-          <Text style={styles.modeButtonText}>Historique</Text>
-        </Pressable>
+        {!isPhone ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Voir l'historique des repas" onPress={() => router.push('/history' as never)} style={[styles.modeButton, styles.modeButtonHistorique]}>
+            <Text style={styles.modeButtonText}>Historique</Text>
+          </Pressable>
+        ) : null}
 
         {isPhone ? (
           <>
@@ -187,8 +197,8 @@ export function CustomTabList(props: TabListProps) {
           <Pressable style={styles.menuItem} onPress={() => goTo('/explore')}>
             <Text style={styles.menuItemText}>Famille</Text>
           </Pressable>
-          <Pressable style={styles.menuItem} onPress={() => goTo('/history')}>
-            <Text style={styles.menuItemText}>Historique</Text>
+          <Pressable style={styles.menuItem} onPress={() => goTo('/calendar')}>
+            <Text style={styles.menuItemText}>Calendrier</Text>
           </Pressable>
           <Pressable style={styles.menuItem} onPress={() => goTo('/profile')}>
             <Text style={styles.menuItemText}>Mon compte</Text>
@@ -220,6 +230,10 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
   },
+  innerContainerPhone: {
+    paddingHorizontal: Spacing.two,
+    gap: Spacing.one,
+  },
   brandText: {
     marginRight: 'auto',
   },
@@ -240,7 +254,7 @@ const styles = StyleSheet.create({
   },
   burgerText: {
     color: '#44403C',
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
   },
   menuCard: {
@@ -268,14 +282,20 @@ const styles = StyleSheet.create({
   modeButton: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
   modeButtonHistorique: { backgroundColor: '#DCE8DD' },
   modeButtonRepas: { backgroundColor: '#F3E2C4' },
-  modeButtonText: { color: '#24352B', fontSize: 14, fontWeight: '800' },
+  modeButtonText: { color: '#24352B', fontSize: 12, fontWeight: '800' },
   pressed: {
     opacity: 0.7,
   },
   tabButtonView: {
     paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.two,
     borderRadius: Spacing.three,
+  },
+  tabLabel: {
+    fontSize: 13,
+  },
+  brandLabel: {
+    fontSize: 13,
   },
   focusedButtonView: {
     backgroundColor: '#44403C',
