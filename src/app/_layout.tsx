@@ -27,6 +27,8 @@ import AppTabs from '@/components/app-tabs';
 import { FoodAnimation } from '@/components/food-animation';
 import { InstallPrompt } from '@/components/install-prompt';
 import AideScreen from './aide';
+import PollNewScreen from './poll/new';
+import PollTokenScreen from './poll';
 import {
   PasswordRecoveryContext,
   PasswordRecoveryState,
@@ -1029,6 +1031,10 @@ export default function TabLayout() {
               Chargement...
             </Text>
           </View>
+        ) : pathname === '/poll/new' ? (
+          <PollNewScreen />
+        ) : pathname === '/poll' ? (
+          <PollTokenScreen />
         ) : pathname === '/aide' && !currentMember ? (
           <AideScreen />
         ) : currentMember ? (
@@ -1391,6 +1397,15 @@ export default function TabLayout() {
               >
                 <Text style={styles.switchAuthText}>
                   Découvrir le tutoriel
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.switchAuthButton}
+                onPress={() => router.push('/poll/new' as never)}
+              >
+                <Text style={styles.switchAuthText}>
+                  📊 Créer un sondage express (sans compte)
                 </Text>
               </Pressable>
 

@@ -4,6 +4,10 @@ import { router } from 'expo-router';
 
 const SECTIONS = [
   {
+    title: '0. Le sondage express, sans compte',
+    body: 'Pour un événement ponctuel (dîner, anniversaire, sortie entre amis), crée un sondage en 1 minute : titre + dates ou repas, puis partage le lien généré. Chaque invité ouvre le lien sur son téléphone, indique son prénom, coche présent ou absent pour chaque date et ajoute ses invités, sans compte ni e-mail. Le récapitulatif « Qui est là ? » affiche les noms et le total de personnes par date. Chacun peut modifier ou retirer sa réponse depuis le même appareil. Pour créer un sondage, ouvre https://repasensemble.expo.app/poll/new .',
+  },
+  {
     title: '1. Crée ton compte',
     body: 'Sur la page d’accueil, clique sur « Inscris-toi », puis indique ton prénom, ton adresse e-mail et un mot de passe. Tu recevras un e-mail de confirmation, pense a regarder tes courriers indesirables (spams). Le bouton « Continuer avec Google » permet aussi de créer ton compte ou te connecter en un geste (s’il affiche un message d’indisponibilité, utilise l’e-mail et le mot de passe).',
   },
