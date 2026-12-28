@@ -91,7 +91,7 @@ export default function FamilyScreen() {
           id: member.id,
           name: member.name,
           role: member.role === 'admin' ? 'admin' : 'member',
-          accessRole: member.access_role || 'membre_complet',
+          accessRole: member.access_role || 'membre',
         })));
       } catch {
         setNotice('Impossible de récupérer les membres. Réessaie dans un instant.');
