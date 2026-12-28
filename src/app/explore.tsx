@@ -877,26 +877,25 @@ function AccountPanel({
 
       {/* Préférences */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>🍽️ Préférences alimentaires</Text>
+        <Text style={styles.cardTitle}>Préférences alimentaires</Text>
         <Text style={styles.cardHint}>
-          Goûts, aliments évités et allergies — utilisés pour les alertes sur
-          les menus.
+          Tes goûts, aliments évités et allergies. Ils servent aux alertes
+          affichées sur les menus de la semaine.
         </Text>
         <Pressable
-          style={styles.rowLink}
+          style={styles.actionButton}
           onPress={() => router.push('/preferences' as never)}
         >
-          <Text style={styles.rowLinkText}>Ouvrir mes préférences</Text>
-          <Text style={styles.rowLinkChevron}>›</Text>
+          <Text style={styles.actionButtonText}>Modifier mes préférences</Text>
         </Pressable>
       </View>
 
       {/* Dates et nutrition */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>🎂 Dates et besoins</Text>
+        <Text style={styles.cardTitle}>Dates et besoins</Text>
         <Text style={styles.fieldLabel}>Date de naissance</Text>
         <Text style={styles.fieldHint}>
-          Visible par ta famille, dans le calendrier.
+          Visible par ta famille, dans le calendrier des anniversaires.
         </Text>
         <TextInput
           style={styles.input}
@@ -915,10 +914,10 @@ function AccountPanel({
         {birthMessage ? <Text style={styles.message}>{birthMessage}</Text> : null}
 
         <View style={styles.divider} />
-        <Text style={styles.fieldLabel}>Mon besoin journalier</Text>
+        <Text style={styles.fieldLabel}>Besoin journalier en calories</Text>
         <Text style={styles.fieldHint}>
           Sert à comparer les repas à ton besoin, en kcal et en kJ. Privé :
-          ta famille ne le voit pas.
+          ta famille ne le voit pas. Repère indicatif, pas un avis médical.
         </Text>
         <TextInput
           style={styles.input}
@@ -973,14 +972,14 @@ function AccountPanel({
       {/* Notifications */}
       {Platform.OS === 'web' ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>🔔 Notifications</Text>
+          <Text style={styles.cardTitle}>Notifications</Text>
           <Text style={styles.cardHint}>
-            Rappel dimanche 20 h et jeudi 10 h, seulement si tes réponses ne
+            Reçois un rappel dimanche 20 h et jeudi 10 h si tes réponses ne
             sont pas finies. Sur iPhone, installe d’abord le site sur ton
             écran d’accueil.
           </Text>
-          <Pressable style={styles.smallButton} onPress={() => void activerNotifications()}>
-            <Text style={styles.smallButtonText}>Activer les notifications</Text>
+          <Pressable style={styles.actionButton} onPress={() => void activerNotifications()}>
+            <Text style={styles.actionButtonText}>Activer les notifications</Text>
           </Pressable>
           {notifMessage ? <Text style={styles.message}>{notifMessage}</Text> : null}
         </View>
@@ -1005,7 +1004,11 @@ function AccountPanel({
       {/* Sécurité */}
       {!readOnly ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>🔐 Sécurité</Text>
+          <Text style={styles.cardTitle}>Sécurité</Text>
+          <Text style={styles.cardHint}>
+            Choisis un nouveau mot de passe pour ton compte, 8 caractères
+            minimum.
+          </Text>
           <Text style={styles.fieldLabel}>Nouveau mot de passe</Text>
           <TextInput
             style={styles.input}
@@ -1043,22 +1046,29 @@ function AccountPanel({
 
       {/* Données */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>🔒 Données et confidentialité</Text>
+        <Text style={styles.cardTitle}>Confidentialité</Text>
+        <Text style={styles.cardHint}>
+          Consulte ce que l’application stocke et comment exercer tes droits.
+        </Text>
         <Pressable
-          style={styles.rowLink}
+          style={styles.actionButton}
           onPress={() => router.push('/legal' as never)}
         >
-          <Text style={styles.rowLinkText}>
-            Confidentialité & mentions légales
+          <Text style={styles.actionButtonText}>
+            Lire la politique de confidentialité
           </Text>
-          <Text style={styles.rowLinkChevron}>›</Text>
         </Pressable>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Exporter mes données</Text>
+        <Text style={styles.cardHint}>
+          Récupère l’historique de tes repas au format CSV ou PDF.
+        </Text>
         <Pressable
-          style={[styles.rowLink, { borderTopWidth: 1, borderTopColor: '#F3EDE0' }]}
+          style={styles.actionButton}
           onPress={() => router.push('/history' as never)}
         >
-          <Text style={styles.rowLinkText}>Exporter mes repas (CSV / PDF)</Text>
-          <Text style={styles.rowLinkChevron}>›</Text>
+          <Text style={styles.actionButtonText}>Exporter mes repas</Text>
         </Pressable>
       </View>
 
@@ -1356,15 +1366,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3EDE0',
     marginVertical: 16,
   },
-  rowLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  actionButton: {
+    backgroundColor: '#315B45',
+    borderRadius: 12,
     paddingVertical: 13,
-    marginTop: 4,
+    alignItems: 'center',
+    marginTop: 14,
   },
-  rowLinkText: { color: '#315B45', fontSize: 14, fontWeight: '700' },
-  rowLinkChevron: { color: '#A8A29E', fontSize: 22, fontWeight: '800' },
+  actionButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   input: {
     borderWidth: 1,
     borderColor: '#D8E2D8',
