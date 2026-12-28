@@ -1,5 +1,11 @@
 const PARIS_TIME_ZONE = 'Europe/Paris';
 
+// Règle unique de clôture du sondage, partagée par tout le code :
+// le jeudi à 14 h, heure de Paris. Toute modification se fait ici.
+export const SURVEY_CLOSE_WEEKDAY = 'Thu';
+export const SURVEY_CLOSE_HOUR = 14;
+export const SURVEY_CLOSE_LABEL = 'jeudi à 14 h (heure de Paris)';
+
 export type ParisWeek = {
   startKey: string;
   endKey: string;
@@ -81,27 +87,17 @@ function getParisWeekdayAndTime(now: Date) {
 }
 
 export function isResponsesClosed(now = new Date()) {
-  // Exception demandée par Jérémy le 2026-12-17 : le sondage de ce
-  // week-end reste ouvert jusqu'au vendredi 2026-12-18 à 10 h
-  // (heure de Paris), au lieu de la clôture du jeudi 14 h.
-  const paris = getParisDateParts(now);
   const { weekday, hour } = getParisWeekdayAndTime(now);
-  if (paris.year === 2026 && paris.month === 12 && paris.day === 18) {
-    return hour >= 10;
-  }
-  if (paris.year === 2026 && paris.month === 12 && paris.day === 17) {
-    return false;
-  }
 
-  const isThursday = weekday === 'Thu';
+  const isThursday = weekday === SURVEY_CLOSE_WEEKDAY;
   const isFridayOrLater =
     weekday === 'Fri' || weekday === 'Sat' || weekday === 'Sun';
 
   if (isFridayOrLater) return true;
 
-  // Clôture jeudi 14:00 Europe/Paris (règle métier définitive).
+  // Clôture jeudi 14:00 Europe/Paris.
   if (isThursday) {
-    return hour >= 14;
+    return hour >= SURVEY_CLOSE_HOUR;
   }
 
   return false;
@@ -111,7 +107,7 @@ export function isResponsesClosed(now = new Date()) {
 // semaine en cours vient de se clôturer aujourd'hui.
 export function didSurveyCloseToday(now = new Date()) {
   const { weekday, hour } = getParisWeekdayAndTime(now);
-  return weekday === 'Thu' && hour >= 14;
+  return weekday === SURVEY_CLOSE_WEEKDAY && hour >= SURVEY_CLOSE_HOUR;
 }
 
 // Une période de sondage est fermée si la semaine affichée est passée,

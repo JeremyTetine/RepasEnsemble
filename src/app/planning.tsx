@@ -15,6 +15,7 @@ import {
   didSurveyCloseToday,
   getParisWeek,
   isSurveyPeriodClosed,
+  SURVEY_CLOSE_LABEL,
 } from '@/lib/week';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InstallPrompt } from '@/components/install-prompt';
@@ -599,7 +600,7 @@ export default function PlanningScreen() {
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
       setFeedback({
         type: 'info',
-        message: 'Sondage clôturé : les réponses sont fermées depuis jeudi à 14 h (heure de Paris).',
+        message: `Sondage clôturé : les réponses sont fermées depuis ${SURVEY_CLOSE_LABEL}.`,
       });
       return;
     }
@@ -673,7 +674,7 @@ export default function PlanningScreen() {
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
       setFeedback({
         type: 'info',
-        message: 'Sondage clôturé : les réponses ne peuvent plus être supprimées après jeudi à 14 h (heure de Paris).',
+        message: `Sondage clôturé : les réponses ne peuvent plus être supprimées après ${SURVEY_CLOSE_LABEL}.`,
       });
       return;
     }
@@ -725,7 +726,7 @@ export default function PlanningScreen() {
     if (readOnly) return;
     if (!currentMember?.familyId || !currentMember.id) return;
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      setFeedback({ type: 'info', message: 'Sondage clôturé : les réponses sont fermées depuis jeudi à 14 h (heure de Paris).' });
+      setFeedback({ type: 'info', message: `Sondage clôturé : les réponses sont fermées depuis ${SURVEY_CLOSE_LABEL}.` });
       return;
     }
     const rows = days.flatMap((day, dayIndex) =>
