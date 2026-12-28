@@ -1,109 +1,200 @@
 import { useCurrentMember } from '@/contexts/UserContext';
 import { isReadOnlyMember } from '@/lib/member-access';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
+  ActivityIndicator,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
 import { FoodAnimation } from '@/components/food-animation';
+import { showAppAlert } from '@/components/app-alert';
 import { supabase } from '@/lib/supabase';
 import { signOutCurrentSession } from '@/lib/auth-session';
 import { showLogoutFeedback } from '@/lib/logout-feedback';
-import { router } from 'expo-router';
 
-type FamilyMember = {
+type MemberRow = {
   id: string;
   name: string;
-  role: 'admin' | 'member';
-  accessRole: string;
+  role: string;
+  access_role: string | null;
+  auth_user_id: string | null;
 };
 
 type FoodPreferenceRow = {
   member_id: string;
   preferences: string[];
   allergies: string[];
+  dislikes: string[];
   restrictions: string[];
 };
+
+const AVATAR_COLORS = [
+  '#DB2777', '#2563EB', '#059669', '#D97706',
+  '#7C3AED', '#DC2626', '#0891B2', '#65A30D',
+];
+
+function avatarColor(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function roleLabel(member: MemberRow) {
+  if (member.role === 'admin') return 'Administrateur';
+  if (member.access_role === 'invite') return 'Invité (lecture seule)';
+  return 'Membre';
+}
+
+function roleHelp(member: MemberRow) {
+  if (member.role === 'admin')
+    return 'Gère la famille, les invitations et les paramètres.';
+  if (member.access_role === 'invite')
+    return 'Consulte le planning et répond, sans rien modifier d’autre.';
+  return 'Participe aux repas, menus et courses de la famille.';
+}
+
+type Tab = 'famille' | 'compte';
+
 export default function FamilyScreen() {
-  const { currentMember, setCurrentMember } = useCurrentMember();
+  const { currentMember, setCurrentMember, authUserId } = useCurrentMember();
   const readOnly = isReadOnlyMember(currentMember);
-  const [members, setMembers] = useState<FamilyMember[]>([]);
-  const [foodPreferences, setFoodPreferences] = useState<FoodPreferenceRow[]>([]);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(
+    params.tab === 'compte' ? 'compte' : 'famille'
+  );
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.tabBar}>
+        {(
+          [
+            ['famille', '👨‍👩‍👧 Ma famille'],
+            ['compte', '👤 Mon compte'],
+          ] as [Tab, string][]
+        ).map(([id, label]) => (
+          <Pressable
+            key={id}
+            style={[styles.tabButton, tab === id && styles.tabButtonActive]}
+            onPress={() => setTab(id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: tab === id }}
+          >
+            <Text
+              style={[
+                styles.tabButtonText,
+                tab === id && styles.tabButtonTextActive,
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {tab === 'famille' ? (
+        <FamilyPanel currentMember={currentMember} readOnly={readOnly} />
+      ) : (
+        <AccountPanel
+          currentMember={currentMember}
+          setCurrentMember={setCurrentMember}
+          authUserId={authUserId}
+          readOnly={readOnly}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Onglet « Ma famille »                                               */
+/* ------------------------------------------------------------------ */
+
+function FamilyPanel({
+  currentMember,
+  readOnly,
+}: {
+  currentMember: ReturnType<typeof useCurrentMember>['currentMember'];
+  readOnly: boolean;
+}) {
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [preferences, setPreferences] = useState<FoodPreferenceRow[]>([]);
+  const [familyName, setFamilyName] = useState('');
+  const [pendingInvites, setPendingInvites] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [signingOut, setSigningOut] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const [menuMember, setMenuMember] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
+  const isAdmin = currentMember?.role === 'admin';
 
-  async function logout() {
-    if (signingOut) return;
-
-    setSigningOut(true);
+  async function load() {
+    if (!currentMember?.familyId) {
+      setMembers([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      await signOutCurrentSession(supabase.auth);
-      setCurrentMember(null);
-      router.replace('/');
-      showLogoutFeedback(
-        'Déconnexion réussie',
-        'Tu as été déconnecté avec succès.'
-      );
-    } catch (error) {
-      showLogoutFeedback(
-        'Déconnexion impossible',
-        error instanceof Error ? error.message : 'Une erreur inconnue est survenue.'
-      );
+      const [membersResult, prefsResult, familyResult, invitesResult] =
+        await Promise.all([
+          supabase
+            .from('family_members')
+            .select('id, name, role, access_role, auth_user_id')
+            .eq('family_id', currentMember.familyId)
+            .order('name'),
+          supabase
+            .from('food_preferences')
+            .select('member_id, preferences, allergies, dislikes, restrictions')
+            .eq('family_id', currentMember.familyId),
+          supabase
+            .from('families')
+            .select('name')
+            .eq('id', currentMember.familyId)
+            .maybeSingle(),
+          isAdmin
+            ? supabase
+                .from('family_invitations')
+                .select('id, expires_at, used_at, revoked_at')
+                .eq('family_id', currentMember.familyId)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+
+      const queryError =
+        membersResult.error || prefsResult.error || familyResult.error;
+      if (queryError) throw queryError;
+
+      setMembers((membersResult.data || []) as MemberRow[]);
+      setPreferences((prefsResult.data || []) as FoodPreferenceRow[]);
+      setFamilyName(familyResult.data?.name || '');
+      setNameDraft(familyResult.data?.name || '');
+
+      const now = Date.now();
+      const pending = ((invitesResult as { data?: {
+        expires_at: string; used_at: string | null; revoked_at: string | null;
+      }[] }).data || []).filter(
+        invite =>
+          !invite.used_at &&
+          !invite.revoked_at &&
+          new Date(invite.expires_at).getTime() > now
+      ).length;
+      setPendingInvites(pending);
+      setNotice(null);
+    } catch {
+      setNotice('Impossible de charger la famille. Réessaie dans un instant.');
     } finally {
-      setSigningOut(false);
+      setLoading(false);
     }
   }
 
   useEffect(() => {
-    async function loadMembers() {
-      if (!currentMember?.familyId) {
-        setMembers([]);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const { data, error } = await supabase
-          .from('family_members')
-          .select('id, name, role, access_role')
-          .eq('family_id', currentMember.familyId)
-          .order('name');
-
-        if (error) throw error;
-        const preferencesResult = await supabase
-          .from('food_preferences')
-          .select('member_id, preferences, allergies, restrictions')
-          .eq('family_id', currentMember.familyId);
-        if (!preferencesResult.error) {
-          setFoodPreferences(
-            (preferencesResult.data || []) as FoodPreferenceRow[]
-          );
-        }
-        setMembers((data || []).map(member => ({
-          id: member.id,
-          name: member.name,
-          role: member.role === 'admin' ? 'admin' : 'member',
-          accessRole: member.access_role || 'membre',
-        })));
-      } catch {
-        setNotice('Impossible de récupérer les membres. Réessaie dans un instant.');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadMembers();
-
+    void Promise.resolve().then(load);
     if (!currentMember?.familyId) return;
-
     const channel = supabase
       .channel(`family-members-${currentMember.familyId}`)
       .on(
@@ -114,341 +205,1065 @@ export default function FamilyScreen() {
           table: 'family_members',
           filter: `family_id=eq.${currentMember.familyId}`,
         },
-        () => {
-          void loadMembers();
-        }
+        () => void load()
       )
       .subscribe();
-
     return () => {
       void supabase.removeChannel(channel);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMember?.familyId]);
 
-  async function confirmRemoveMember(id: string) {
-    const member = members.find(item => item.id === id);
-    if (!member || !currentMember) return;
-    if (member.role === 'admin') {
-      setNotice("L'administrateur ne peut pas être retiré pour le moment.");
+  async function saveFamilyName() {
+    const name = nameDraft.trim();
+    if (!isAdmin || !currentMember?.familyId || !name || name === familyName) {
+      setNameDraft(familyName);
       return;
     }
-    if (readOnly || currentMember.role !== 'admin') {
-      setNotice("Seul l'administrateur peut retirer un membre.");
+    const { error } = await supabase
+      .from('families')
+      .update({ name })
+      .eq('id', currentMember.familyId);
+    if (error) {
+      setNotice('Impossible de renommer la famille. Réessaie.');
+      setNameDraft(familyName);
+      return;
+    }
+    setFamilyName(name);
+    setNotice('Nom de la famille enregistré.');
+  }
+
+  async function toggleInviteRole(member: MemberRow) {
+    if (!isAdmin || readOnly || !currentMember?.familyId) return;
+    const nextRole = member.access_role === 'invite' ? 'membre' : 'invite';
+    const { error } = await supabase
+      .from('family_members')
+      .update({ access_role: nextRole })
+      .eq('id', member.id)
+      .eq('family_id', currentMember.familyId);
+    if (error) {
+      setNotice(
+        'Le changement de rôle a été refusé par la base. Demande à l’administrateur du site de vérifier les droits.'
+      );
+      return;
+    }
+    setMembers(previous =>
+      previous.map(item =>
+        item.id === member.id ? { ...item, access_role: nextRole } : item
+      )
+    );
+    setMenuMember(null);
+    setNotice(
+      nextRole === 'invite'
+        ? `${member.name} est maintenant invité (lecture seule).`
+        : `${member.name} est de nouveau membre complet.`
+    );
+  }
+
+  async function confirmRemoveMember(member: MemberRow) {
+    if (!isAdmin || readOnly || !currentMember?.familyId) return;
+    if (member.role === 'admin') {
+      setNotice('L’administrateur ne peut pas être retiré.');
       return;
     }
     try {
       const { error } = await supabase
         .from('family_members')
         .delete()
-        .eq('id', id)
+        .eq('id', member.id)
         .eq('family_id', currentMember.familyId);
       if (error) throw error;
-      setMembers(members.filter(item => item.id !== id));
+      setMembers(previous => previous.filter(item => item.id !== member.id));
       setPendingRemove(null);
+      setMenuMember(null);
       setNotice(`${member.name} a été retiré de la famille.`);
     } catch {
-      setNotice('Impossible de retirer ce membre. Réessaie dans un instant.');
+      setNotice('Impossible de retirer ce membre. Réessaie.');
     }
   }
+
+  const prefsByMember = useMemo(() => {
+    const map = new Map<string, FoodPreferenceRow>();
+    for (const pref of preferences) map.set(pref.member_id, pref);
+    return map;
+  }, [preferences]);
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color="#DB2777" />
-        <Text style={styles.loadingText}>
-          Chargement de la famille...
-        </Text>
-      </SafeAreaView>
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#A16207" />
+        <Text style={styles.loadingText}>Chargement de la famille…</Text>
+      </View>
+    );
+  }
+
+  if (!currentMember?.familyId) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.emptyText}>Aucune famille associée à ce compte.</Text>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>REPAS ENSEMBLE</Text>
-        <Text style={styles.title}>Ma famille 👨‍👩‍👧‍👦</Text>
-        <Image
-          source={require('@/assets/images/food/family-table.jpg')}
-          style={styles.banner}
-          contentFit="cover"
-          transition={180}
-        />
-        <Text style={styles.subtitle}>
-          Ajoute les personnes qui participeront à l&apos;organisation des repas.
-        </Text>
-        {currentMember && (
-  <View style={styles.logoutCard}>
-    <Text style={styles.connectedText}>
-      Connecté en tant que {currentMember.name}
-    </Text>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.eyebrow}>REPAS ENSEMBLE</Text>
+      <Text style={styles.title}>Ma famille</Text>
 
-    <Pressable
-      style={styles.logoutButton}
-      onPress={() => void logout()}
-      disabled={signingOut}
-    >
-      <Text style={styles.logoutButtonText}>
-        {signingOut ? 'Déconnexion...' : 'Se déconnecter'}
-      </Text>
-    </Pressable>
-  </View>
-)}
-
-        {notice && (
-          <View style={styles.noticeCard}>
-            <Text style={styles.noticeText}>{notice}</Text>
-          </View>
+      {/* En-tête : nom + membres */}
+      <View style={styles.headerCard}>
+        {isAdmin ? (
+          <TextInput
+            style={styles.familyNameInput}
+            value={nameDraft}
+            onChangeText={setNameDraft}
+            onEndEditing={() => void saveFamilyName()}
+            onBlur={() => void saveFamilyName()}
+            placeholder="Nom de la famille"
+            placeholderTextColor="#A8A29E"
+            accessibilityLabel="Nom de la famille"
+          />
+        ) : (
+          <Text style={styles.familyName}>
+            {familyName || 'Ma famille'}
+          </Text>
         )}
-        <View style={styles.actionCard}>
-          <Pressable
-            style={styles.actionButton}
-            onPress={() => router.push('/profile')}
-          >
-            <Text style={styles.actionButtonText}>Mon profil</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.actionButton, styles.secondaryActionButton]}
-            onPress={() => router.push('/preferences')}
-          >
-            <Text style={[styles.actionButtonText, styles.secondaryActionText]}>Mes préférences alimentaires</Text>
-          </Pressable>
-          {currentMember?.role === 'admin' && (
-            <Pressable
-              style={[styles.actionButton, styles.secondaryActionButton]}
-              onPress={() => router.push('/invitations')}
+        <Text style={styles.familyMeta}>
+          {members.length} {members.length > 1 ? 'membres' : 'membre'}
+        </Text>
+        <View style={styles.avatarRow}>
+          {members.slice(0, 12).map(member => (
+            <View
+              key={member.id}
+              style={[
+                styles.miniAvatar,
+                { backgroundColor: avatarColor(member.id) },
+              ]}
             >
-              <Text style={[styles.actionButtonText, styles.secondaryActionText]}>
-                Invitations familiales
+              <Text style={styles.miniAvatarText}>
+                {member.name.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          ))}
+          {members.length > 12 ? (
+            <Text style={styles.avatarMore}>+{members.length - 12}</Text>
+          ) : null}
+        </View>
+      </View>
+
+      {notice ? (
+        <View style={styles.noticeCard}>
+          <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      ) : null}
+
+      {/* Accueil premier membre */}
+      {members.length <= 1 ? (
+        <View style={styles.welcomeCard}>
+          <FoodAnimation size={90} />
+          <Text style={styles.welcomeTitle}>Invitez votre première personne</Text>
+          <Text style={styles.welcomeText}>
+            Envoyez un lien ou un QR code : votre proche répondra au sondage
+            et choisira les menus avec vous.
+          </Text>
+          {isAdmin ? (
+            <Pressable
+              style={styles.primaryButton}
+              onPress={() => router.push('/invitations' as never)}
+            >
+              <Text style={styles.primaryButtonText}>Créer une invitation</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Invitations (admin) */}
+      {isAdmin ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>✉️ Inviter quelqu’un</Text>
+          <Text style={styles.cardHint}>
+            QR code, lien ou e-mail — l’invité doit utiliser exactement
+            l’adresse e-mail invitée.
+            {pendingInvites > 0
+              ? ` ${pendingInvites} invitation${pendingInvites > 1 ? 's' : ''} en attente.`
+              : ''}
+          </Text>
+          <View style={styles.inviteButtons}>
+            <Pressable
+              style={styles.inviteButton}
+              onPress={() => router.push('/invitations' as never)}
+            >
+              <Text style={styles.inviteButtonText}>📱 QR code</Text>
+            </Pressable>
+            <Pressable
+              style={styles.inviteButton}
+              onPress={() => router.push('/invitations' as never)}
+            >
+              <Text style={styles.inviteButtonText}>🔗 Lien</Text>
+            </Pressable>
+            <Pressable
+              style={styles.inviteButton}
+              onPress={() => router.push('/invitations' as never)}
+            >
+              <Text style={styles.inviteButtonText}>✉️ E-mail</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Membres */}
+      <Text style={styles.sectionTitle}>
+        Les membres ({members.length})
+      </Text>
+      {members.map(member => {
+        const prefs = prefsByMember.get(member.id);
+        const isSelf = member.id === currentMember?.id;
+        const pills = [
+          ...(prefs?.allergies || []).map(term => ({ term, kind: 'allergy' })),
+          ...(prefs?.dislikes || []).map(term => ({ term, kind: 'dislike' })),
+          ...(prefs?.restrictions || []).map(term => ({ term, kind: 'restriction' })),
+        ];
+        const canMenu =
+          isAdmin && !readOnly && !isSelf && member.role !== 'admin';
+        return (
+          <View key={member.id} style={styles.memberCard}>
+            <View style={styles.memberTop}>
+              <View
+                style={[
+                  styles.avatar,
+                  { backgroundColor: avatarColor(member.id) },
+                ]}
+              >
+                <Text style={styles.avatarText}>
+                  {member.name.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.memberInfo}>
+                <Text style={styles.memberName}>
+                  {member.name}
+                  {isSelf ? ' (toi)' : ''}
+                </Text>
+                <Text style={styles.memberRole}>{roleLabel(member)}</Text>
+              </View>
+              {!member.auth_user_id ? (
+                <Text style={styles.noAccount}>Pas de connexion</Text>
+              ) : null}
+              {canMenu ? (
+                <Pressable
+                  accessibilityLabel={`Options pour ${member.name}`}
+                  onPress={() =>
+                    setMenuMember(menuMember === member.id ? null : member.id)
+                  }
+                  style={styles.menuButton}
+                >
+                  <Text style={styles.menuButtonText}>⋯</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={styles.roleHelp}>{roleHelp(member)}</Text>
+            {pills.length > 0 ? (
+              <View style={styles.pillRow}>
+                {pills.slice(0, 8).map(pill => (
+                  <View
+                    key={`${pill.kind}-${pill.term}`}
+                    style={[
+                      styles.pill,
+                      pill.kind === 'allergy' && styles.pillAllergy,
+                      pill.kind === 'dislike' && styles.pillDislike,
+                      pill.kind === 'restriction' && styles.pillRestriction,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        pill.kind === 'allergy' && styles.pillTextAllergy,
+                      ]}
+                    >
+                      {pill.term}
+                    </Text>
+                  </View>
+                ))}
+                {pills.length > 8 ? (
+                  <Text style={styles.pillMore}>+{pills.length - 8}</Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            {canMenu && menuMember === member.id ? (
+              <View style={styles.memberActions}>
+                <Pressable
+                  style={styles.actionLink}
+                  onPress={() => void toggleInviteRole(member)}
+                >
+                  <Text style={styles.actionLinkText}>
+                    {member.access_role === 'invite'
+                      ? 'Rendre membre complet'
+                      : 'Passer en invité (lecture seule)'}
+                  </Text>
+                </Pressable>
+                {pendingRemove === member.id ? (
+                  <View style={styles.confirmRow}>
+                    <Pressable
+                      style={styles.confirmButton}
+                      onPress={() => void confirmRemoveMember(member)}
+                    >
+                      <Text style={styles.confirmText}>Retirer</Text>
+                    </Pressable>
+                    <Pressable
+                      style={styles.cancelButton}
+                      onPress={() => setPendingRemove(null)}
+                    >
+                      <Text style={styles.cancelText}>Annuler</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={styles.actionLinkDanger}
+                    onPress={() => setPendingRemove(member.id)}
+                  >
+                    <Text style={styles.actionLinkDangerText}>
+                      Retirer de la famille
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+
+      <Text style={styles.roleLegend}>
+        Administrateur : gère tout · Membre : participe aux repas · Invité :
+        consulte et répond en lecture seule.
+      </Text>
+    </ScrollView>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Onglet « Mon compte »                                               */
+/* ------------------------------------------------------------------ */
+
+function AccountPanel({
+  currentMember,
+  setCurrentMember,
+  authUserId,
+  readOnly,
+}: {
+  currentMember: ReturnType<typeof useCurrentMember>['currentMember'];
+  setCurrentMember: (member: ReturnType<typeof useCurrentMember>['currentMember']) => void;
+  authUserId: string | null;
+  readOnly: boolean;
+}) {
+  const [email, setEmail] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [birthMessage, setBirthMessage] = useState('');
+  const [dailyKcal, setDailyKcal] = useState('');
+  const [preferredUnit, setPreferredUnit] = useState<'kcal' | 'kj' | 'both'>('both');
+  const [nutritionMessage, setNutritionMessage] = useState('');
+  const [notifMessage, setNotifMessage] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [leavingFamily, setLeavingFamily] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      const { data } = await supabase.auth.getUser();
+      if (mounted && data.user?.email) setEmail(data.user.email);
+      const { data: member } = await supabase
+        .from('family_members')
+        .select('birth_date')
+        .eq('id', currentMember?.id || '')
+        .maybeSingle();
+      if (mounted && member?.birth_date) {
+        const [y, m, d] = member.birth_date.split('-');
+        setBirthDate(`${d}/${m}/${y}`);
+      }
+      const { data: nutrition } = await supabase
+        .from('user_nutrition_settings')
+        .select('daily_kcal, preferred_unit')
+        .maybeSingle();
+      if (mounted && nutrition) {
+        setDailyKcal(
+          nutrition.daily_kcal === null ? '' : String(nutrition.daily_kcal)
+        );
+        if (
+          nutrition.preferred_unit === 'kcal' ||
+          nutrition.preferred_unit === 'kj' ||
+          nutrition.preferred_unit === 'both'
+        ) {
+          setPreferredUnit(nutrition.preferred_unit);
+        }
+      }
+    }
+    if (currentMember?.id) void load();
+    return () => {
+      mounted = false;
+    };
+  }, [currentMember?.id]);
+
+  async function saveBirthDate() {
+    if (readOnly) return;
+    const match = birthDate.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!match) {
+      setBirthMessage('Format attendu : jour/mois/année, par exemple 05/03/1998.');
+      return;
+    }
+    const iso = `${match[3]}-${match[2]}-${match[1]}`;
+    const { error } = await supabase.rpc('set_my_birth_date', {
+      p_birth_date: iso,
+    });
+    setBirthMessage(
+      error
+        ? 'Enregistrement impossible, réessaie.'
+        : 'Date de naissance enregistrée. Seule ta famille la verra, dans le calendrier.'
+    );
+  }
+
+  async function saveNutritionSettings() {
+    if (readOnly) return;
+    if (!authUserId) {
+      setNutritionMessage('Reconnecte-toi pour enregistrer.');
+      return;
+    }
+    const value = dailyKcal.trim() === '' ? null : Number(dailyKcal);
+    if (value !== null && (!Number.isInteger(value) || value < 800 || value > 6000)) {
+      setNutritionMessage('Indique un besoin entre 800 et 6000 kcal, ou laisse le champ vide.');
+      return;
+    }
+    const { error } = await supabase.from('user_nutrition_settings').upsert({
+      user_id: authUserId,
+      daily_kcal: value,
+      preferred_unit: preferredUnit,
+      updated_at: new Date().toISOString(),
+    });
+    setNutritionMessage(
+      error ? 'Enregistrement impossible, réessaie.' : 'Besoin enregistré. Il reste privé, ta famille ne le voit pas.'
+    );
+  }
+
+  async function activerNotifications() {
+    try {
+      if (!authUserId) {
+        setNotifMessage('Reconnecte-toi pour activer les notifications.');
+        return;
+      }
+      if (
+        typeof window === 'undefined' ||
+        !('serviceWorker' in navigator) ||
+        !('PushManager' in window) ||
+        !('Notification' in window)
+      ) {
+        setNotifMessage(
+          'Notifications non disponibles sur cet appareil. Sur iPhone, installe d’abord le site sur ton écran d’accueil.'
+        );
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        setNotifMessage('Notifications refusées. Tu peux les autoriser dans les réglages du navigateur.');
+        return;
+      }
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const clePublique =
+        'BFKr-7xWZqPXuR4TWPD6h_mqWz4oVX03Rlbcbin6KifMSj7cd2QF83OTpmsQFXagOGWr6LG9nLyFA04Au-pTD-A';
+      const padding = '='.repeat((4 - (clePublique.length % 4)) % 4);
+      const base64 = (clePublique + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = window.atob(base64);
+      const cle = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) cle[i] = raw.charCodeAt(i);
+      const abonnement = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: cle,
+      });
+      const json = abonnement.toJSON();
+      const { error } = await supabase.from('push_subscriptions').upsert(
+        {
+          user_id: authUserId,
+          endpoint: json.endpoint,
+          p256dh: json.keys?.p256dh,
+          auth: json.keys?.auth,
+          user_agent: navigator.userAgent,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'endpoint' }
+      );
+      setNotifMessage(
+        error
+          ? 'Activation impossible, réessaie.'
+          : 'Notifications activées sur cet appareil. Rappel dimanche 20 h et jeudi 10 h si tes réponses ne sont pas finies.'
+      );
+    } catch (erreur) {
+      setNotifMessage(
+        'Activation impossible : ' +
+          (erreur instanceof Error ? `${erreur.name} ${erreur.message}` : String(erreur))
+      );
+    }
+  }
+
+  async function changePassword() {
+    if (readOnly) return;
+    if (newPassword.length < 8) {
+      setPasswordMessage('Choisis un mot de passe d’au moins 8 caractères.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage('Les deux mots de passe ne correspondent pas.');
+      return;
+    }
+    setPasswordBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setPasswordBusy(false);
+    if (error) {
+      setPasswordMessage('Changement impossible : ' + error.message);
+      return;
+    }
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordMessage('Mot de passe modifié.');
+  }
+
+  async function deleteAccount() {
+    showAppAlert(
+      'Supprimer définitivement ton compte ?',
+      'Cette action retire ton accès et ton membre actuel. Tes réponses et tes données personnelles seront effacées.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            const { data: session } = await supabase.auth.getSession();
+            if (!session.session) {
+              showAppAlert('Session requise', 'Reconnecte-toi.');
+              return;
+            }
+            try {
+              const response = await fetch(
+                `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,
+                {
+                  method: 'POST',
+                  headers: {
+                    Authorization: `Bearer ${session.session.access_token}`,
+                    apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '',
+                  },
+                }
+              );
+              if (!response.ok) {
+                const body = await response.json().catch(() => null);
+                throw new Error(body?.error || 'Suppression impossible.');
+              }
+              await supabase.auth.signOut();
+              setCurrentMember(null);
+              router.replace('/');
+            } catch (error: unknown) {
+              showAppAlert(
+                'Suppression impossible',
+                error instanceof Error
+                  ? error.message
+                  : 'La fonction de suppression n’est pas encore configurée.'
+              );
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  function leaveFamily() {
+    showAppAlert(
+      'Quitter ta famille ?',
+      'Tu perdras l’accès au planning et aux repas partagés. Tes réponses passées restent dans l’historique de la famille. Si tu es le dernier membre, la famille sera supprimée.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Quitter',
+          style: 'destructive',
+          onPress: async () => {
+            setLeavingFamily(true);
+            try {
+              const { error } = await supabase.rpc('leave_family');
+              if (error) throw error;
+              await signOutCurrentSession(supabase.auth);
+              setCurrentMember(null);
+              router.replace('/');
+            } catch (error: unknown) {
+              const message =
+                error instanceof Error ? error.message : '';
+              showAppAlert(
+                'Impossible de quitter',
+                message.includes('owner')
+                  ? 'Tu es administrateur d’une famille qui a encore des membres : transfère d’abord le rôle ou retire les autres membres.'
+                  : 'La fonction de sortie n’est pas encore activée sur le serveur. Réessaie plus tard.'
+              );
+            } finally {
+              setLeavingFamily(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  async function openRecettesEnsemble() {
+    const fallback = 'https://recettesensemble.expo.app';
+    try {
+      const { data, error } = await supabase.functions.invoke('cross-login-link', {
+        body: {},
+      });
+      const url = !error && typeof data?.url === 'string' ? data.url : null;
+      await Linking.openURL(url || fallback);
+    } catch {
+      await Linking.openURL(fallback).catch(() => {});
+    }
+  }
+
+  async function logout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOutCurrentSession(supabase.auth);
+      setCurrentMember(null);
+      router.replace('/');
+      showLogoutFeedback('Déconnexion réussie', 'Vous avez été déconnecté avec succès.');
+    } catch (error) {
+      showLogoutFeedback(
+        'Déconnexion impossible',
+        error instanceof Error ? error.message : 'Une erreur inconnue est survenue.'
+      );
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      {/* Profil */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Profil</Text>
+        <Text style={styles.label}>Prénom</Text>
+        <Text style={styles.value}>{currentMember?.name || 'Non renseigné'}</Text>
+        <Text style={styles.label}>E-mail</Text>
+        <Text style={styles.value}>{email || '—'}</Text>
+        <Text style={styles.label}>Rôle dans la famille</Text>
+        <Text style={styles.value}>
+          {currentMember?.role === 'admin'
+            ? 'Administrateur'
+            : currentMember?.accessRole === 'invite'
+              ? 'Invité (lecture seule)'
+              : 'Membre'}
+        </Text>
+      </View>
+
+      {/* Préférences */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>🍽️ Préférences alimentaires</Text>
+        <Text style={styles.cardHint}>
+          Goûts, aliments évités et allergies — utilisés pour les alertes sur
+          les menus.
+        </Text>
+        <Pressable
+          style={styles.secondaryButton}
+          onPress={() => router.push('/preferences' as never)}
+        >
+          <Text style={styles.secondaryButtonText}>Ouvrir mes préférences</Text>
+        </Pressable>
+      </View>
+
+      {/* Dates et nutrition */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>🎂 Dates et besoins</Text>
+        <Text style={styles.label}>Date de naissance (visible par ta famille)</Text>
+        <TextInput
+          style={styles.input}
+          value={birthDate}
+          onChangeText={setBirthDate}
+          placeholder="jj/mm/aaaa"
+          placeholderTextColor="#9AA79D"
+          keyboardType="numbers-and-punctuation"
+          editable={!readOnly}
+        />
+        {!readOnly ? (
+          <Pressable style={styles.smallButton} onPress={() => void saveBirthDate()}>
+            <Text style={styles.smallButtonText}>Enregistrer ma date de naissance</Text>
+          </Pressable>
+        ) : null}
+        {birthMessage ? <Text style={styles.message}>{birthMessage}</Text> : null}
+
+        <Text style={styles.label}>Mon besoin journalier (privé, facultatif)</Text>
+        <Text style={styles.hint}>
+          Sert à comparer les repas à ton besoin, en kcal et en kJ. Ta famille
+          ne le voit pas. Repère indicatif, pas un avis médical.
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={dailyKcal}
+          onChangeText={setDailyKcal}
+          placeholder="Ex. : 2200 kcal"
+          placeholderTextColor="#9AA79D"
+          keyboardType="number-pad"
+          editable={!readOnly}
+        />
+        <View style={styles.unitRow}>
+          {(
+            [
+              { id: 'both' as const, label: 'kcal et kJ' },
+              { id: 'kcal' as const, label: 'kcal seulement' },
+              { id: 'kj' as const, label: 'kJ seulement' },
+            ]
+          ).map(item => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: preferredUnit === item.id }}
+              onPress={() => !readOnly && setPreferredUnit(item.id)}
+              style={[
+                styles.unitChoice,
+                preferredUnit === item.id && styles.unitChoiceSelected,
+                readOnly && { opacity: 0.6 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.unitText,
+                  preferredUnit === item.id && styles.unitTextSelected,
+                ]}
+              >
+                {item.label}
               </Text>
             </Pressable>
-          )}
+          ))}
         </View>
+        {!readOnly ? (
+          <Pressable
+            style={styles.smallButton}
+            onPress={() => void saveNutritionSettings()}
+          >
+            <Text style={styles.smallButtonText}>Enregistrer mon besoin</Text>
+          </Pressable>
+        ) : null}
+        {nutritionMessage ? <Text style={styles.message}>{nutritionMessage}</Text> : null}
+      </View>
 
-        <View style={styles.listHeader}>
-          <Text style={styles.sectionTitle}>Les membres</Text>
-          <Text style={styles.counter}>
-            {members.length} {members.length > 1 ? 'personnes' : 'personne'}
+      {/* Notifications */}
+      {Platform.OS === 'web' ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>🔔 Notifications</Text>
+          <Text style={styles.cardHint}>
+            Rappel dimanche 20 h et jeudi 10 h, seulement si tes réponses ne
+            sont pas finies. Sur iPhone, installe d’abord le site sur ton
+            écran d’accueil.
           </Text>
+          <Pressable style={styles.secondaryButton} onPress={() => void activerNotifications()}>
+            <Text style={styles.secondaryButtonText}>Activer les notifications</Text>
+          </Pressable>
+          {notifMessage ? <Text style={styles.message}>{notifMessage}</Text> : null}
         </View>
+      ) : null}
 
-        {members.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <FoodAnimation size={110} />
-            <Text style={styles.emptyTitle}>
-              Ta famille t&apos;attend !
-            </Text>
-            <Text style={styles.emptyText}>
-              Ajoute le premier membre pour commencer.
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.table}>
-            <View style={[styles.tableRow, styles.tableHeaderRow]}>
-              <Text style={[styles.memberCell, styles.headerCell]}>Membre</Text>
-              <Text style={[styles.infoCell, styles.headerCell]}>Préférences</Text>
-              <Text style={[styles.infoCell, styles.headerCell]}>Allergies</Text>
-              <Text style={[styles.infoCell, styles.headerCell]}>Restrictions</Text>
-            </View>
-            {members.map((member, index) => {
-              const prefs = foodPreferences.find(
-                item => item.member_id === member.id
-              );
-              const joinList = (list?: string[]) =>
-                list && list.length > 0 ? list.join(', ') : '—';
-              return (
-                <View
-                  key={member.id}
-                  style={[styles.tableRow, index % 2 === 1 && styles.tableRowAlt]}
-                >
-                  <View style={styles.memberCell}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>
-                        {member.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <Text style={styles.memberName}>{member.name}</Text>
-                    <Text style={styles.memberRole}>
-                      {member.id === currentMember?.id
-                        ? "C'est toi"
-                        : member.role === 'admin'
-                          ? 'Administrateur'
-                          : 'Membre'}
-                    </Text>
-                    {!readOnly && member.role !== 'admin' &&
-                      currentMember?.role === 'admin' &&
-                      (pendingRemove === member.id ? (
-                        <View style={styles.confirmRow}>
-                          <Pressable
-                            style={styles.confirmButton}
-                            onPress={() => void confirmRemoveMember(member.id)}
-                          >
-                            <Text style={styles.confirmText}>Retirer</Text>
-                          </Pressable>
-                          <Pressable
-                            style={styles.cancelButton}
-                            onPress={() => setPendingRemove(null)}
-                          >
-                            <Text style={styles.cancelText}>Annuler</Text>
-                          </Pressable>
-                        </View>
-                      ) : (
-                        <Pressable
-                          style={styles.deleteButton}
-                          onPress={() => setPendingRemove(member.id)}
-                        >
-                          <Text style={styles.deleteText}>Retirer</Text>
-                        </Pressable>
-                      ))}
-                  </View>
-                  <Text style={styles.infoCell}>{joinList(prefs?.preferences)}</Text>
-                  <Text style={styles.infoCell}>{joinList(prefs?.allergies)}</Text>
-                  <Text style={styles.infoCell}>{joinList(prefs?.restrictions)}</Text>
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        <Text style={styles.footer}>
-          Ta famille, tes repas, tes moments partagés ❤️
+      {/* Recettes Ensemble */}
+      <View style={styles.sisterCard}>
+        <Text style={styles.sisterTitle}>🍽️ Recettes Ensemble</Text>
+        <Text style={styles.sisterHint}>
+          Le site compagnon pour tes recettes : catalogue personnel, favoris
+          et recettes de la communauté. Même compte, même adresse e-mail.
         </Text>
-      </ScrollView>
-    </SafeAreaView>
+        <Pressable style={styles.sisterButton} onPress={() => void openRecettesEnsemble()}>
+          <Text style={styles.sisterButtonText}>Ouvrir Recettes Ensemble</Text>
+        </Pressable>
+      </View>
+
+      {/* Sécurité */}
+      {!readOnly ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>🔐 Sécurité</Text>
+          <Text style={styles.label}>Nouveau mot de passe</Text>
+          <TextInput
+            style={styles.input}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder="8 caractères minimum"
+            placeholderTextColor="#9AA79D"
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          <Text style={styles.label}>Confirmer le mot de passe</Text>
+          <TextInput
+            style={styles.input}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            placeholder="Répète le mot de passe"
+            placeholderTextColor="#9AA79D"
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          <Pressable
+            style={styles.smallButton}
+            onPress={() => void changePassword()}
+            disabled={passwordBusy}
+          >
+            <Text style={styles.smallButtonText}>
+              {passwordBusy ? 'Modification…' : 'Changer mon mot de passe'}
+            </Text>
+          </Pressable>
+          {passwordMessage ? (
+            <Text style={styles.message}>{passwordMessage}</Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Données */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>🔒 Données et confidentialité</Text>
+        <Text style={styles.cardHint}>
+          Consulte ce que l’application stocke et comment exercer tes droits.
+        </Text>
+        <Pressable
+          style={styles.secondaryButton}
+          onPress={() => router.push('/legal' as never)}
+        >
+          <Text style={styles.secondaryButtonText}>
+            Confidentialité & mentions légales
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.secondaryButton, { marginTop: 8 }]}
+          onPress={() => router.push('/history' as never)}
+        >
+          <Text style={styles.secondaryButtonText}>
+            Exporter mes repas (CSV / PDF)
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Déconnexion */}
+      <Pressable
+        style={styles.logoutButton}
+        onPress={() => void logout()}
+        disabled={signingOut}
+      >
+        <Text style={styles.logoutText}>
+          {signingOut ? 'Déconnexion…' : 'Se déconnecter'}
+        </Text>
+      </Pressable>
+
+      {/* Zone dangereuse */}
+      <View style={styles.dangerZone}>
+        <Text style={styles.dangerTitle}>Zone sensible</Text>
+        <Pressable
+          style={styles.dangerButton}
+          onPress={leaveFamily}
+          disabled={leavingFamily}
+        >
+          <Text style={styles.dangerButtonText}>
+            {leavingFamily ? 'Chargement…' : 'Quitter ma famille'}
+          </Text>
+        </Pressable>
+        <Text style={styles.dangerHint}>
+          Tu perdras l’accès au planning partagé ; tes réponses passées
+          restent dans l’historique.
+        </Text>
+        <Pressable style={styles.dangerLink} onPress={deleteAccount}>
+          <Text style={styles.dangerLinkText}>Supprimer mon compte</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  roleChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  roleChip: { paddingVertical: 5, paddingHorizontal: 9, borderRadius: 999, backgroundColor: '#FBE9F0' },
-  roleChipSelected: { backgroundColor: '#DB2777' },
-  roleChipText: { color: '#24352B', fontSize: 12, fontWeight: '700' },
-  roleChipTextSelected: { color: '#FFFFFF' },
-  container: { flex: 1, backgroundColor: 'transparent', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: 'transparent' },
+  tabBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingTop: 96,
+    paddingBottom: 10,
+    maxWidth: 860,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  tabButton: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E7E5E4',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  tabButtonActive: { backgroundColor: '#A16207', borderColor: '#A16207' },
+  tabButtonText: { fontSize: 14, fontWeight: '700', color: '#57534E' },
+  tabButtonTextActive: { color: '#FFFFFF' },
   content: {
     padding: 18,
-    paddingTop: 96,
     paddingBottom: 44,
     maxWidth: 860,
     width: '100%',
     alignSelf: 'center',
   },
-  loadingText: { textAlign: 'center', marginTop: 12, color: '#DB2777' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  loadingText: { color: '#78847B', marginTop: 10 },
+  emptyText: { color: '#78847B', fontSize: 14 },
   eyebrow: {
     color: '#78847B',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.2,
   },
-  title: { color: '#24352B', fontSize: 28, fontWeight: '800', marginTop: 4 },
-  banner: {
-    width: '100%',
-    height: 150,
-    borderRadius: 17,
-    marginTop: 16,
-    marginBottom: 14,
-  },
-  subtitle: {
-    color: '#78847B',
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 18,
-  },
-  logoutCard: {
+  title: { color: '#24352B', fontSize: 26, fontWeight: '800', marginTop: 4 },
+  headerCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 17,
-    padding: 14,
-    marginBottom: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#FBE9F0',
-  },
-  connectedText: {
-    color: '#24352B',
-    fontSize: 14,
-    fontWeight: '700',
+    borderColor: '#F0E4C8',
+    padding: 16,
+    marginTop: 12,
     marginBottom: 12,
   },
-  logoutButton: {
-    backgroundColor: '#FFF5F3',
-    borderWidth: 1,
-    borderColor: '#F0D8D4',
-    padding: 13,
-    borderRadius: 12,
-    alignItems: 'center',
+  familyNameInput: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#24352B',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0E4C8',
+    paddingBottom: 6,
   },
-  logoutButtonText: { color: '#D64541', fontSize: 14, fontWeight: '800' },
+  familyName: { fontSize: 20, fontWeight: '800', color: '#24352B' },
+  familyMeta: { color: '#78847B', fontSize: 13, marginTop: 4 },
+  avatarRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  miniAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniAvatarText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  avatarMore: { color: '#78847B', fontSize: 12, alignSelf: 'center' },
   noticeCard: {
     backgroundColor: '#F8DEE9',
     borderRadius: 12,
     padding: 12,
-    marginBottom: 14,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#EBC9D8',
   },
   noticeText: { color: '#DB2777', fontSize: 13, lineHeight: 19 },
-  actionCard: {
+  welcomeCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 17,
-    padding: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#FBE9F0',
+    borderColor: '#F0E4C8',
+    padding: 18,
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
   },
-  actionButton: {
-    backgroundColor: '#DB2777',
-    padding: 15,
+  welcomeTitle: { color: '#24352B', fontSize: 17, fontWeight: '800' },
+  welcomeText: { color: '#78847B', fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  primaryButton: {
+    backgroundColor: '#A16207',
     borderRadius: 12,
-    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    marginTop: 4,
   },
-  actionButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  secondaryActionButton: { backgroundColor: '#F8DEE9', marginTop: 9 },
-  secondaryActionText: { color: '#DB2777' },
-  listHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 24,
+  primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#F0E4C8',
+    padding: 16,
     marginBottom: 12,
   },
-  sectionTitle: { color: '#24352B', fontSize: 20, fontWeight: '800' },
-  counter: { color: '#78847B', fontSize: 12, fontWeight: '600' },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 17,
-    padding: 25,
-    alignItems: 'center',
+  cardTitle: { color: '#24352B', fontSize: 16, fontWeight: '800', marginBottom: 6 },
+  cardHint: { color: '#78847B', fontSize: 13, lineHeight: 19, marginBottom: 10 },
+  inviteButtons: { flexDirection: 'row', gap: 8 },
+  inviteButton: {
+    flex: 1,
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
     borderWidth: 1,
-    borderColor: '#FBE9F0',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
   },
-  emptyIcon: { fontSize: 35, marginBottom: 12 },
-  emptyTitle: { color: '#24352B', fontSize: 16, fontWeight: '800' },
-  emptyText: {
-    color: '#78847B',
-    fontSize: 13,
-    marginTop: 7,
-    textAlign: 'center',
+  inviteButtonText: { fontSize: 13, fontWeight: '800', color: '#78350F' },
+  sectionTitle: {
+    color: '#24352B',
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 8,
+    marginBottom: 10,
   },
   memberCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 17,
-    padding: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FBE9F0',
+    borderColor: '#F0E4C8',
+    padding: 14,
+    marginBottom: 10,
   },
+  memberTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 43,
-    height: 43,
+    width: 44,
+    height: 44,
     borderRadius: 22,
-    backgroundColor: '#F8DEE9',
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  avatarText: { color: '#DB2777', fontSize: 18, fontWeight: '800' },
-  memberInfo: { flex: 1, marginLeft: 12 },
+  avatarText: { color: '#FFFFFF', fontWeight: '800', fontSize: 18 },
+  memberInfo: { flex: 1 },
   memberName: { color: '#24352B', fontSize: 15, fontWeight: '800' },
-  memberRole: { color: '#78847B', fontSize: 12, marginTop: 4 },
-  deleteButton: { padding: 8 },
-  deleteText: { color: '#D64541', fontSize: 12, fontWeight: '700' },
+  memberRole: { color: '#78847B', fontSize: 12, marginTop: 2 },
+  roleHelp: { color: '#A8A29E', fontSize: 11, marginTop: 6, fontStyle: 'italic' },
+  noAccount: {
+    color: '#92400E',
+    fontSize: 11,
+    fontWeight: '700',
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    overflow: 'hidden',
+  },
+  menuButton: { padding: 8 },
+  menuButtonText: { fontSize: 18, fontWeight: '800', color: '#57534E' },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  pill: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  pillAllergy: { backgroundColor: '#FEE2E2', borderWidth: 1, borderColor: '#FCA5A5' },
+  pillDislike: { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FDE68A' },
+  pillRestriction: { backgroundColor: '#DBEAFE', borderWidth: 1, borderColor: '#BFDBFE' },
+  pillText: { fontSize: 12, fontWeight: '700', color: '#57534E' },
+  pillTextAllergy: { color: '#991B1B' },
+  pillMore: { color: '#78847B', fontSize: 12, alignSelf: 'center' },
+  memberActions: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3EDE0',
+    gap: 8,
+  },
+  actionLink: { alignSelf: 'flex-start' },
+  actionLinkText: { color: '#315B45', fontSize: 13, fontWeight: '700' },
+  actionLinkDanger: { alignSelf: 'flex-start' },
+  actionLinkDangerText: { color: '#9B453E', fontSize: 13, fontWeight: '700' },
   confirmRow: { flexDirection: 'row', gap: 8 },
   confirmButton: {
     backgroundColor: '#D64541',
@@ -464,35 +1279,103 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   cancelText: { color: '#DB2777', fontSize: 12, fontWeight: '800' },
-  table: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#F8DEE9',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#FBE9F0',
-  },
-  tableRowAlt: { backgroundColor: '#FDF2F7' },
-  tableHeaderRow: { backgroundColor: '#DB2777', borderTopWidth: 0 },
-  headerCell: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  memberCell: { width: 150, padding: 10 },
-  infoCell: {
-    flex: 1,
-    padding: 10,
-    borderLeftWidth: 1,
-    borderLeftColor: '#FBE9F0',
-    color: '#24352B',
-    fontSize: 13,
-    lineHeight: 18,
-  },  footer: {
-    color: '#87928A',
-    textAlign: 'center',
+  roleLegend: {
+    color: '#A8A29E',
     fontSize: 12,
-    lineHeight: 19,
-    marginTop: 24,
+    lineHeight: 17,
+    marginTop: 14,
+    textAlign: 'center',
   },
+  /* Compte */
+  label: {
+    color: '#78847B',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 10,
+  },
+  value: { color: '#24352B', fontSize: 16, fontWeight: '800', marginTop: 3 },
+  hint: { color: '#78847B', fontSize: 12, lineHeight: 18, marginTop: 4 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D8E2D8',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 6,
+    fontSize: 16,
+    color: '#24352B',
+    backgroundColor: '#FFFFFF',
+  },
+  message: { color: '#57534E', marginTop: 8, fontSize: 13 },
+  smallButton: {
+    backgroundColor: '#E8E4DE',
+    padding: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  smallButtonText: { color: '#57534E', fontWeight: '800', fontSize: 13 },
+  unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
+  unitChoice: {
+    backgroundColor: '#F0EDE8',
+    borderRadius: 18,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  unitChoiceSelected: { backgroundColor: '#57534E' },
+  unitText: { color: '#6B655C', fontSize: 12, fontWeight: '700' },
+  unitTextSelected: { color: '#FFFFFF' },
+  secondaryButton: {
+    backgroundColor: '#E8E4DE',
+    padding: 13,
+    borderRadius: 11,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  secondaryButtonText: { color: '#57534E', fontWeight: '800', fontSize: 14 },
+  sisterCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#F5D3DF',
+    padding: 16,
+    marginBottom: 12,
+  },
+  sisterTitle: { color: '#BE123C', fontSize: 16, fontWeight: '800' },
+  sisterHint: { color: '#78847B', fontSize: 13, lineHeight: 19, marginTop: 6 },
+  sisterButton: {
+    backgroundColor: '#BE123C',
+    padding: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  sisterButtonText: { color: '#FFFFFF', fontWeight: '800' },
+  logoutButton: {
+    backgroundColor: '#F7EAE8',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  logoutText: { color: '#D64541', fontWeight: '800' },
+  dangerZone: {
+    borderWidth: 1,
+    borderColor: '#F0D8D4',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 20,
+    backgroundColor: '#FFF8F7',
+  },
+  dangerTitle: { color: '#9B453E', fontSize: 13, fontWeight: '800' },
+  dangerButton: {
+    backgroundColor: '#F7EAE8',
+    borderRadius: 10,
+    padding: 12,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  dangerButtonText: { color: '#D64541', fontWeight: '800', fontSize: 14 },
+  dangerHint: { color: '#A8A29E', fontSize: 12, marginTop: 8, lineHeight: 17 },
+  dangerLink: { alignItems: 'center', marginTop: 12, padding: 6 },
+  dangerLinkText: { color: '#A43D35', fontWeight: '800', fontSize: 13 },
 });
