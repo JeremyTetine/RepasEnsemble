@@ -917,7 +917,7 @@ export default function InvitationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F9FC',
+    backgroundColor: 'transparent',
   },
   center: {
     flex: 1,

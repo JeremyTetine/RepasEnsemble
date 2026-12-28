@@ -164,7 +164,7 @@ export default function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FBF6E9' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: {
     padding: 18,
     paddingTop: 96,

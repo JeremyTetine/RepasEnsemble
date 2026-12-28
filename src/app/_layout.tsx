@@ -1022,6 +1022,12 @@ export default function TabLayout() {
           <AnimatedSplashOverlay />
           <AppAlertHost />
 
+        <LinearGradient
+          colors={['#FFF8E6', '#FFE3B8', '#FFCB8F']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.appGradient}
+        >
         {passwordRecoveryState.status !== 'idle' &&
         passwordRecoveryState.status !== 'checking' ? (
           <ResetPasswordScreen />
@@ -1482,6 +1488,7 @@ export default function TabLayout() {
           </ScrollView>
           </LinearGradient>
         )}
+        </LinearGradient>
         </PasswordRecoveryContext.Provider>
       </UserContext.Provider>
     </ThemeProvider>
@@ -1489,6 +1496,9 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  appGradient: {
+    flex: 1,
+  },
   loading: {
     flex: 1,
     justifyContent: 'center',

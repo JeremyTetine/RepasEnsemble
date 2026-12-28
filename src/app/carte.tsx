@@ -426,7 +426,7 @@ const logo = (
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0F2FB' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   containerNuit: { backgroundColor: '#10182E' },
   etoiles: { fontSize: 22, textAlign: 'center', marginBottom: 8 },
   logoPressable: { alignItems: 'center' },

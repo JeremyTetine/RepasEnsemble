@@ -401,7 +401,7 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FBF6E9' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: {
     padding: 18,
     paddingTop: 96,
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FBF6E9',
+    backgroundColor: 'transparent',
     gap: 10,
   },
   loadingText: { color: '#78847B' },

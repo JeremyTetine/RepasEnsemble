@@ -165,7 +165,7 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF3E8',
+    backgroundColor: 'transparent',
     padding: 22,
     justifyContent: 'center',
   },

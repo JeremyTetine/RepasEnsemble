@@ -222,7 +222,7 @@ export default function InviteScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF1E1',
+    backgroundColor: 'transparent',
     padding: 22,
     justifyContent: 'center',
   },

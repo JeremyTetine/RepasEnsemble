@@ -19,6 +19,7 @@ import {
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
+import { FoodAnimation } from './food-animation';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
@@ -161,7 +162,10 @@ export function CustomTabList(props: TabListProps) {
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={[styles.innerContainer, isPhone && styles.innerContainerPhone]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Voir la carte mentale du site" onPress={() => router.push('/carte' as never)} style={styles.brandText}>
-          <ThemedText type="smallBold" style={styles.brandLabel}>🍽️ Repas Ensemble</ThemedText>
+          <View style={styles.brandRow}>
+            <FoodAnimation size={isPhone ? 34 : 42} />
+            <ThemedText type="smallBold" style={styles.brandLabel}>Repas Ensemble</ThemedText>
+          </View>
         </Pressable>
         {!isPhone ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Voir l'historique des repas" onPress={() => router.push('/history' as never)} style={[styles.modeButton, styles.modeButtonHistorique]}>
@@ -236,6 +240,11 @@ const styles = StyleSheet.create({
   },
   brandText: {
     marginRight: 'auto',
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   phoneScroll: {
     flex: 1,

@@ -85,7 +85,7 @@ export default function AideScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F4F0' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 22, maxWidth: 760, width: '100%', alignSelf: 'center' },
   title: { color: '#57534E', fontSize: 28, fontWeight: '800', marginBottom: 10 },
   intro: { color: '#4A5A4F', fontSize: 16, lineHeight: 23, marginBottom: 18 },

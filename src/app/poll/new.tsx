@@ -240,7 +240,7 @@ export default function PollNewScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF7ED' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 16, paddingBottom: 48, gap: 12 },
   title: { fontSize: 22, fontWeight: '800', color: '#431407' },
   subtitle: { fontSize: 14, color: '#7C2D12', marginBottom: 4 },

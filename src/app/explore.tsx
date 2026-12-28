@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   roleChipSelected: { backgroundColor: '#DB2777' },
   roleChipText: { color: '#24352B', fontSize: 12, fontWeight: '700' },
   roleChipTextSelected: { color: '#FFFFFF' },
-  container: { flex: 1, backgroundColor: '#FDF2F7', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: 'transparent', justifyContent: 'center' },
   content: {
     padding: 18,
     paddingTop: 96,

@@ -283,7 +283,7 @@ async function saveNutritionSettings() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F4F0' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 22, paddingBottom: 40 },
   backButton: { alignSelf: 'flex-start', marginBottom: 10 },
   backText: { color: '#57534E', fontSize: 16, fontWeight: '700' },

@@ -1117,13 +1117,13 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#EDF7F8' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 44 },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#EDF7F8',
+    backgroundColor: 'transparent',
     gap: 10,
   },
   loadingText: { color: '#78847B' },

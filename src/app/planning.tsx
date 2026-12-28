@@ -1290,7 +1290,7 @@ const styles = StyleSheet.create({
   secretText: { color: '#8A2F2C', fontSize: 14, textAlign: 'center' },
   container: {
     flex: 1,
-    backgroundColor: '#FBF1E1',
+    backgroundColor: 'transparent',
   },
   content: {
     padding: 16,

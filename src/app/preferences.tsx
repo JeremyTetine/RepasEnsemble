@@ -215,7 +215,7 @@ export default function PreferencesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F4F0' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 22, paddingBottom: 40 },
   backButton: { alignSelf: 'flex-start', marginBottom: 10 },
