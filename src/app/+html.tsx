@@ -27,7 +27,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-title" content="Repas Ensemble" />
         <meta
           name="description"
-          content="Organisez les repas de la semaine en famille : présences, menus, recettes et liste de courses."
+          content="Organisez les repas de la semaine en famille : présences, menus et liste de courses."
         />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />

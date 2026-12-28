@@ -200,18 +200,13 @@ function BadgesFamille() {
     let annule = false;
     async function charger() {
       const semaineActuelle = getParisWeek(new Date()).startKey;
-      const [reponses, recettes, membres] = await Promise.all([
+      const [reponses, membres] = await Promise.all([
         supabase
           .from('meal_responses')
           .select('week_start, day_index, meal_id, status')
           .eq('family_id', familyId)
           .lt('week_start', semaineActuelle)
           .limit(5000),
-        supabase
-          .from('family_recipes')
-          .select('id')
-          .eq('family_id', familyId)
-          .limit(500),
         supabase
           .from('family_members')
           .select('id, birth_date')
@@ -225,14 +220,12 @@ function BadgesFamille() {
           repas.add(`${ligne.week_start}-${ligne.day_index}-${ligne.meal_id}`);
         }
       }
-      const nbRecettes = (recettes.data || []).length;
       const nbMembres = (membres.data || []).length;
       const anniversaire = (membres.data || []).some(membre => membre.birth_date);
       setBadges([
         { titre: '🏅 Première famille', debloque: true },
         { titre: '🍽️ Premier repas ensemble', debloque: repas.size >= 1 },
         { titre: '🎉 10 repas ensemble', debloque: repas.size >= 10 },
-        { titre: '📖 Carnet bien rempli, 5 recettes', debloque: nbRecettes >= 5 },
         { titre: '🎂 Anniversaire renseigné', debloque: anniversaire },
         { titre: '👨‍👩‍👧‍👦 Grande famille, 5 membres', debloque: nbMembres >= 5 },
       ]);
