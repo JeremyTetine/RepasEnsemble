@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useCurrentMember } from '@/contexts/UserContext';
 import {
   birthdayGuestSuggestion,
@@ -1076,13 +1077,19 @@ export default function PlanningScreen() {
         </Pressable>
       </View>
 
-      {Platform.OS === 'web' ? (
-        <Pressable style={styles.printButton} onPress={printWeek}>
-          <Text style={styles.printButtonText}>
-            🖨️ Imprimer / PDF de la semaine
-          </Text>
+      <View style={styles.quickLinksRow}>
+        <Pressable
+          style={styles.quickLink}
+          onPress={() => router.push('/courses' as never)}
+        >
+          <Text style={styles.quickLinkText}>🛒 Courses & stock</Text>
         </Pressable>
-      ) : null}
+        {Platform.OS === 'web' ? (
+          <Pressable style={styles.quickLink} onPress={printWeek}>
+            <Text style={styles.quickLinkText}>🖨️ Imprimer / PDF</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       <InstallPrompt />
 
@@ -1652,6 +1659,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   printButtonText: { fontSize: 13, fontWeight: '700', color: '#44403C' },
+  quickLinksRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  quickLink: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E7E5E4',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  quickLinkText: { fontSize: 13, fontWeight: '700', color: '#44403C' },
   ideaCard: {
     backgroundColor: '#EFF6FF',
     borderColor: '#BFDBFE',

@@ -95,6 +95,9 @@ export default function AppTabs() {
           <TabTrigger name="stats" href={'/stats' as never} asChild>
             <HiddenTabButton>Statistiques</HiddenTabButton>
           </TabTrigger>
+          <TabTrigger name="courses" href={'/courses' as never} asChild>
+            <HiddenTabButton>Courses et stock</HiddenTabButton>
+          </TabTrigger>
           <TabTrigger name="confirm-login" href={'/confirm-login' as never} asChild>
             <HiddenTabButton>Connexion</HiddenTabButton>
           </TabTrigger>
