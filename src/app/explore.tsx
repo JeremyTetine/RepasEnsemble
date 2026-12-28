@@ -220,10 +220,10 @@ function FamilyPanel({
       setNameDraft(familyName);
       return;
     }
-    const { error } = await supabase
-      .from('families')
-      .update({ name })
-      .eq('id', currentMember.familyId);
+    const { error } = await supabase.rpc('rename_family', {
+      p_family_id: currentMember.familyId,
+      p_name: name,
+    });
     if (error) {
       setNotice('Impossible de renommer la famille. Réessaie.');
       setNameDraft(familyName);
@@ -236,14 +236,14 @@ function FamilyPanel({
   async function toggleInviteRole(member: MemberRow) {
     if (!isAdmin || readOnly || !currentMember?.familyId) return;
     const nextRole = member.access_role === 'invite' ? 'membre' : 'invite';
-    const { error } = await supabase
-      .from('family_members')
-      .update({ access_role: nextRole })
-      .eq('id', member.id)
-      .eq('family_id', currentMember.familyId);
+    const { error } = await supabase.rpc('set_member_access_role', {
+      p_member_id: member.id,
+      p_access_role: nextRole,
+    });
     if (error) {
       setNotice(
-        'Le changement de rôle a été refusé par la base. Demande à l’administrateur du site de vérifier les droits.'
+        'Changement de rôle impossible : ' +
+          (error.message || 'réessaie dans un instant.')
       );
       return;
     }
@@ -267,11 +267,9 @@ function FamilyPanel({
       return;
     }
     try {
-      const { error } = await supabase
-        .from('family_members')
-        .delete()
-        .eq('id', member.id)
-        .eq('family_id', currentMember.familyId);
+      const { error } = await supabase.rpc('remove_family_member', {
+        p_member_id: member.id,
+      });
       if (error) throw error;
       setMembers(previous => previous.filter(item => item.id !== member.id));
       setPendingRemove(null);
