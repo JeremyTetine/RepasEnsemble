@@ -58,3 +58,13 @@ example
 # Local QA captures and raw logs
 /qa/*.png
 /qa/*.txt
+
+# Fichiers de travail locaux (non suivis)
+*.bak
+*.zip
+qa/*.mjs
+create-family.sql
+save-family-recipe.sql
+test-push.json
+assets/images/icon-ancien.png
+assets/images/logo-repas-ensemble.png.webp
