@@ -51,6 +51,7 @@ import {
 } from '@/lib/family-invitation-share';
 import { getFamilyInvitationUrl } from '@/lib/family-invitation-link';
 import { getFamilyInvitationErrorMessage } from '@/lib/family-invitation';
+import { useOnlineStatus } from '@/lib/use-online-status';
 import { registerPushToken } from '@/lib/notifications';
 import {
   establishPasswordRecoverySession,
@@ -195,6 +196,7 @@ export default function TabLayout() {
   const [pendingConfirmationEmail, setPendingConfirmationEmail] =
     useState<string | null>(null);
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
+  const online = useOnlineStatus();
   const [notice, setNotice] = useState<Notice>(null);
   const signupSessionPending = useRef(false);
   const signupConfirmationPending = useRef(false);
@@ -1050,6 +1052,13 @@ export default function TabLayout() {
           end={{ x: 0.5, y: 1 }}
           style={styles.appGradient}
         >
+        {online === false ? (
+          <View style={styles.offlineBanner}>
+            <Text style={styles.offlineBannerText}>
+              Hors connexion : les données peuvent ne pas être à jour.
+            </Text>
+          </View>
+        ) : null}
         {passwordRecoveryState.status !== 'idle' &&
         passwordRecoveryState.status !== 'checking' ? (
           <ResetPasswordScreen />
@@ -1751,6 +1760,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     marginBottom: 16,
+  },
+  offlineBanner: {
+    backgroundColor: '#7F1D1D',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  offlineBannerText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
   },
   secondaryActionButton: {
     borderWidth: 1,
