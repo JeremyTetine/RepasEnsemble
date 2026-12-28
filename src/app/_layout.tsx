@@ -50,6 +50,7 @@ import {
   buildWhatsAppInvitationUrl,
 } from '@/lib/family-invitation-share';
 import { getFamilyInvitationUrl } from '@/lib/family-invitation-link';
+import { getFamilyInvitationErrorMessage } from '@/lib/family-invitation';
 import { registerPushToken } from '@/lib/notifications';
 import {
   establishPasswordRecoverySession,
@@ -182,6 +183,7 @@ export default function TabLayout() {
   const [inviteLink, setInviteLink] = useState('');
   const [inviteFamilyName, setInviteFamilyName] = useState<string | null>(null);
   const [inviterName, setInviterName] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState<string | null>(null);
   const [inviteMessage, setInviteMessage] = useState('');
   const [joiningFamily, setJoiningFamily] = useState(false);
   const [creatingFamily, setCreatingFamily] = useState(false);
@@ -281,6 +283,14 @@ export default function TabLayout() {
       message.includes('error sending')
     ) {
       return 'L’e-mail n’a pas pu être envoyé. Réessaie dans quelques minutes.';
+    }
+    if (
+      error instanceof TypeError ||
+      message.includes('failed to fetch') ||
+      message.includes('networkerror') ||
+      message.includes('network request failed')
+    ) {
+      return 'Pas de connexion internet. Vérifie ton réseau et réessaie.';
     }
     if (action === 'signup') {
       return 'Impossible de créer le compte. Réessaie dans quelques minutes.';
@@ -822,12 +832,13 @@ export default function TabLayout() {
 
   async function checkInviteLink() {
     const token = extractInviteToken(inviteLink);
-    if (!token) { setInviteFamilyName(null); setInviteMessage('Colle le lien d’invitation reçu.'); return; }
+    if (!token) { setInviteFamilyName(null); setInviteEmail(null); setInviteMessage('Colle le lien d’invitation reçu.'); return; }
     const { data, error } = await supabase.rpc('get_invitation_details', { p_token: token });
     const details = Array.isArray(data) ? data[0] : null;
-    if (error || !details?.family_name) { setInviteFamilyName(null); setInviteMessage('Ce lien n’est plus valable. Demande un nouveau lien à ta famille.'); return; }
+    if (error || !details?.family_name) { setInviteFamilyName(null); setInviteEmail(null); setInviteMessage('Ce lien n’est plus valable. Demande un nouveau lien à ta famille.'); return; }
     setInviteFamilyName(details.family_name);
     setInviterName(details.inviter_name || null);
+    setInviteEmail(details.invited_email || null);
     setInviteMessage('');
   }
 
@@ -840,8 +851,8 @@ export default function TabLayout() {
       if (error) throw error;
       await loadMember(authUserId);
       setInviteMessage('Bienvenue dans la famille ' + inviteFamilyName + ' !');
-    } catch {
-      setInviteMessage('Impossible de rejoindre cette famille. Vérifie que tu es connecté avec la même adresse e-mail que l’invitation.');
+    } catch (error) {
+      setInviteMessage(getFamilyInvitationErrorMessage(error));
     } finally {
       setJoiningFamily(false);
     }
@@ -1200,7 +1211,7 @@ export default function TabLayout() {
               <TextInput
                 style={styles.input}
                 value={inviteLink}
-                onChangeText={value => { setInviteLink(value); setInviteFamilyName(null); }}
+                onChangeText={value => { setInviteLink(value); setInviteFamilyName(null); setInviteEmail(null); }}
                 placeholder="Colle ton lien d’invitation"
                 placeholderTextColor="#9AA79D"
                 autoCapitalize="none"
@@ -1209,6 +1220,12 @@ export default function TabLayout() {
                 <Text style={styles.secondaryActionText}>Vérifier le lien</Text>
               </Pressable>
               {inviteFamilyName && inviterName ? <Text style={styles.subtitle}>{inviterName} t’invite à rejoindre la famille {inviteFamilyName}.</Text> : null}
+              {inviteEmail ? (
+                <Text style={styles.helperText}>
+                  Cette invitation est réservée à l’adresse {inviteEmail} :
+                  connecte-toi avec ce compte pour pouvoir la accepter.
+                </Text>
+              ) : null}
               {inviteFamilyName ? (
                 <Pressable style={[styles.loginButton, joiningFamily && styles.disabledButton]} onPress={() => void joinFamily()} disabled={joiningFamily}>
                   {joiningFamily ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.loginButtonText}>Rejoindre la famille {inviteFamilyName}</Text>}
