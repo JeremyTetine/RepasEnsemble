@@ -35,6 +35,8 @@ export default function InviteScreen() {
   const [accepting, setAccepting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [emailMismatch, setEmailMismatch] = useState(false);
+  const [canLeaveAndJoin, setCanLeaveAndJoin] = useState(false);
+  const [leavingFamily, setLeavingFamily] = useState(false);
   const [acceptedInvitation, setAcceptedInvitation] = useState<{
     userId: string;
     token: string;
@@ -154,6 +156,9 @@ export default function InviteScreen() {
           // Le bouton Ignorer permettra de repartir quand meme.
         }
       }
+      if (!familyId && message.includes('déjà associé à une famille')) {
+        setCanLeaveAndJoin(true);
+      }
       setNotice(
         familyId
           ? `Invitation acceptée, mais le planning n’a pas pu être chargé : ${
@@ -168,6 +173,38 @@ export default function InviteScreen() {
       acceptanceInFlight.current = false;
     }
   }, [acceptedFamilyId, authUserId, setCurrentMember, token]);
+
+  // Cas « déjà dans une famille » : on quitte la famille actuelle
+  // (supprimée si l'utilisateur est le seul membre) puis on retente
+  // l'acceptation de l'invitation.
+  const leaveAndJoin = useCallback(async () => {
+    if (!token || leavingFamily) return;
+    setLeavingFamily(true);
+    setNotice(null);
+    try {
+      const { error } = await supabase.rpc('leave_family');
+      if (error) {
+        const raw = String(error.message || '').toLowerCase();
+        setNotice(
+          raw.includes('other members remain')
+            ? 'Tu es propriétaire d’une famille avec d’autres membres : transfère d’abord la gestion ou demande à un membre de créer une nouvelle famille.'
+            : getFamilyInvitationErrorMessage(error)
+        );
+        return;
+      }
+      setCurrentMember(null);
+      setCanLeaveAndJoin(false);
+      await acceptInvitation();
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Impossible de quitter ta famille actuelle.'
+      );
+    } finally {
+      setLeavingFamily(false);
+    }
+  }, [acceptInvitation, leavingFamily, setCurrentMember, token]);
 
   useEffect(() => {
     if (!authUserId || !token) return;
@@ -201,12 +238,34 @@ export default function InviteScreen() {
             {notice}
           </Text>
         ) : null}
+        {canLeaveAndJoin ? (
+          <>
+            <Text style={styles.leaveHint}>
+              Tu es déjà dans une famille. Pour rejoindre celle-ci,
+              quitte d’abord la tienne : si tu es le seul membre, elle
+              sera supprimée.
+            </Text>
+            <Pressable
+              style={[styles.leaveButton, leavingFamily && styles.disabled]}
+              onPress={() => void leaveAndJoin()}
+              disabled={leavingFamily}
+            >
+              {leavingFamily ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>
+                  Quitter ma famille et rejoindre
+                </Text>
+              )}
+            </Pressable>
+          </>
+        ) : null}
         <Pressable
           style={[styles.button, accepting && styles.disabled]}
           onPress={emailMismatch ? () => router.replace('/') : acceptInvitation}
-          disabled={accepting || (!token && !emailMismatch)}
+          disabled={accepting || leavingFamily || (!token && !emailMismatch)}
         >
-          {accepting ? (
+          {accepting || leavingFamily ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.buttonText}>
@@ -248,4 +307,17 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.6 },
   buttonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  leaveHint: {
+    color: '#78847B',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  leaveButton: {
+    backgroundColor: '#8A5A44',
+    padding: 14,
+    borderRadius: 13,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
 });

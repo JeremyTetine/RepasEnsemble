@@ -192,6 +192,7 @@ export default function TabLayout() {
   const [connecting, setConnecting] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] =
     useState<string | null>(null);
+  const [hasPendingInvite, setHasPendingInvite] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const signupSessionPending = useRef(false);
   const signupConfirmationPending = useRef(false);
@@ -356,7 +357,12 @@ export default function TabLayout() {
             );
             if (!invitationError) {
               await authStorage.removeItem('@repas_pending_invitation');
+              setHasPendingInvite(false);
+            } else {
+              setHasPendingInvite(true);
             }
+          } else {
+            setHasPendingInvite(false);
           }
           await loadMember(user.id);
         } else {
@@ -669,7 +675,12 @@ export default function TabLayout() {
         );
         if (!invitationError) {
           await authStorage.removeItem('@repas_pending_invitation');
+          setHasPendingInvite(false);
+        } else {
+          setHasPendingInvite(true);
         }
+      } else {
+        setHasPendingInvite(false);
       }
       await loadMember(user.id);
       setPassword('');
@@ -1127,6 +1138,14 @@ export default function TabLayout() {
             </Text>
 
             {noticeElement}
+
+            {hasPendingInvite ? (
+              <Text style={styles.pendingInviteHint}>
+                ⚠️ Tu as une invitation en attente : si un proche t’a invité,
+                ouvre d’abord son lien pour rejoindre sa famille. Créer ta
+                propre famille t’empêcherait de la rejoindre.
+              </Text>
+            ) : null}
 
             <View style={styles.card}>
               <View style={styles.stepHeader}>
@@ -1704,6 +1723,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 12,
+  },
+  pendingInviteHint: {
+    color: '#92400E',
+    fontSize: 13,
+    lineHeight: 19,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
   },
   secondaryActionButton: {
     borderWidth: 1,
