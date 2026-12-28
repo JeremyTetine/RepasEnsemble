@@ -639,6 +639,14 @@ export default function PlanningScreen() {
       if (error) throw error;
 
       dirtyResponseKeys.current.delete(responseKey);
+      setResponses(previous => ({
+        ...previous,
+        [responseKey]: {
+          status: response.status,
+          guests: response.guests,
+          mealWish: response.mealWish,
+        },
+      }));
       setFlashMealKey(`${dayIndex}-${mealId}`);
       setFeedback({
         type: 'success',
