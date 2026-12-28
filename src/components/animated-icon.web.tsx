@@ -1,12 +1,48 @@
 import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useState } from 'react';
+import { Animated as RNAnimated, StyleSheet, Text, View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';
 
 import classes from './animated-icon.module.css';
 const DURATION = 300;
 
+const SPLASH_HOLD_MS = 1600;
+const SPLASH_FADE_MS = 500;
+
 export function AnimatedSplashOverlay() {
-  return null;
+  const [visible, setVisible] = useState(true);
+  const [opacity] = useState(() => new RNAnimated.Value(1));
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      RNAnimated.timing(opacity, {
+        toValue: 0,
+        duration: SPLASH_FADE_MS,
+        useNativeDriver: true,
+      }).start(() => setVisible(false));
+    }, SPLASH_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [opacity]);
+
+  if (!visible) return null;
+
+  return (
+    <RNAnimated.View style={[styles.splashOverlay, { opacity }]}>
+      <LinearGradient
+        colors={['#FFF8E6', '#FFE3B8', '#FFCB8F']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <Image
+        style={styles.splashLogo}
+        source={require('@/assets/images/logo-repas-ensemble.png')}
+        contentFit="contain"
+      />
+      <Text style={styles.splashName}>Repas Ensemble</Text>
+    </RNAnimated.View>
+  );
 }
 
 const keyframe = new Keyframe({
@@ -73,6 +109,28 @@ export function AnimatedIcon() {
 }
 
 const styles = StyleSheet.create({
+  splashOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10000,
+    elevation: 10000,
+  },
+  splashLogo: {
+    width: 140,
+    height: 140,
+    marginBottom: 16,
+  },
+  splashName: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#2F4A3A',
+    letterSpacing: 0.5,
+  },
   container: {
     alignItems: 'center',
     width: '100%',

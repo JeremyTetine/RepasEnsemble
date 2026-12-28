@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 600;
+const DURATION = 1600;
 
 export function AnimatedSplashOverlay() {
   const [animate, setAnimate] = useState(false);
@@ -19,10 +19,10 @@ export function AnimatedSplashOverlay() {
       transform: [{ scale: 1 }],
       opacity: 1,
     },
-    20: {
+    55: {
       opacity: 1,
     },
-    70: {
+    80: {
       opacity: 0,
       easing: Easing.elastic(0.7),
     },
@@ -33,7 +33,16 @@ export function AnimatedSplashOverlay() {
     },
   });
 
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
+  const image = (
+    <>
+      <Image
+        style={styles.splashLogo}
+        source={require('@/assets/images/logo-repas-ensemble.png')}
+        contentFit="contain"
+      />
+      <Text style={styles.splashName}>Repas Ensemble</Text>
+    </>
+  );
 
   return animate ? (
     <Animated.View
@@ -140,9 +149,20 @@ const styles = StyleSheet.create({
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: '#FFF8E6',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
+  },
+  splashLogo: {
+    width: 140,
+    height: 140,
+    marginBottom: 16,
+  },
+  splashName: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#2F4A3A',
+    letterSpacing: 0.5,
   },
 });
