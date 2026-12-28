@@ -17,6 +17,10 @@ export function InstallPrompt() {
       (window.navigator as { standalone?: boolean }).standalone === true;
     return isIos && !standalone;
   });
+  const [isAndroid] = useState(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+    return /android/i.test(window.navigator.userAgent);
+  });
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
@@ -32,7 +36,7 @@ export function InstallPrompt() {
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
   }, []);
 
-  if (dismissed || (!deferredPrompt && !showIosHint)) return null;
+  if (dismissed || (!deferredPrompt && !showIosHint && !isAndroid)) return null;
 
   async function install() {
     if (!deferredPrompt) return;
@@ -48,7 +52,9 @@ export function InstallPrompt() {
         <Text style={styles.body}>
           {showIosHint && !deferredPrompt
             ? 'Sur iPhone : touche le bouton Partager dans Safari, puis « Sur l’écran d’accueil ».'
-            : 'Ajoute l’app à ton écran d’accueil pour l’ouvrir en un geste, comme une vraie appli.'}
+            : isAndroid && !deferredPrompt
+              ? 'Sur Android : ouvre le menu ⋮ du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».'
+              : 'Ajoute l’app à ton écran d’accueil pour l’ouvrir en un geste, comme une vraie appli.'}
         </Text>
       </View>
       {deferredPrompt ? (

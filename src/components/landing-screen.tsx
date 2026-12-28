@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { FoodAnimation } from '@/components/food-animation';
+import { InstallPrompt } from '@/components/install-prompt';
 
 const BENEFITS = [
   {
@@ -110,6 +111,8 @@ export function LandingScreen({
             <Text style={styles.footerLink}>📖 Comment ça marche ?</Text>
           </Pressable>
         </View>
+
+        <InstallPrompt />
       </ScrollView>
     </SafeAreaView>
   );
