@@ -601,7 +601,11 @@ export default function PlanningScreen() {
     setMenus(previous => ({ ...previous, [key]: dish }));
   }
 
-  async function saveMenu(dayIndex: number, mealId: string) {
+  async function saveMenu(
+    dayIndex: number,
+    mealId: string,
+    dishOverride?: string
+  ) {
     if (!admin || !currentMember?.familyId) return;
     if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
       setFeedback({
@@ -612,7 +616,7 @@ export default function PlanningScreen() {
     }
 
     const key = `${dayIndex}-${mealId}`;
-    const dish = (menus[key] || '').trim();
+    const dish = (dishOverride ?? menus[key] ?? '').trim();
     const serverDish = (serverMenus.current[key] || '').trim();
     if (dish === serverDish) {
       dirtyMenuKeys.current.delete(key);
@@ -641,10 +645,12 @@ export default function PlanningScreen() {
       dirtyMenuKeys.current.delete(key);
       serverMenus.current[key] = dish;
       setMenus(previous => ({ ...previous, [key]: dish }));
-      setFeedback({
-        type: 'success',
-        message: 'Le plat du repas a été enregistré.',
-      });
+      if (!dishOverride) {
+        setFeedback({
+          type: 'success',
+          message: 'Le plat du repas a été enregistré.',
+        });
+      }
     } catch (error) {
       console.error('Enregistrement du menu impossible', error);
       setFeedback({
@@ -971,6 +977,31 @@ export default function PlanningScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menus, responses, WEEK_KEY]);
 
+  // « Que cuisiner ce soir ? » : idées de plats pas encore au menu
+  // cette semaine, puisées dans les semaines types.
+  const dinnerIdeas = useMemo(() => {
+    if (todayIndex < 0 || !admin || surveyClosed) return [];
+    const used = new Set(
+      Object.values(menus).map(dish => dish.trim().toLowerCase())
+    );
+    const pool = WEEK_TEMPLATES.flatMap(template =>
+      Object.entries(template.dishes)
+        .filter(([key]) => key.endsWith('-dinner'))
+        .map(([, dish]) => dish)
+    ).filter(dish => !used.has(dish.toLowerCase()));
+    if (pool.length === 0) return [];
+    const start = todayIndex % pool.length;
+    return Array.from({ length: Math.min(3, pool.length) }, (_, i) =>
+      pool[(start + i * 5) % pool.length]
+    );
+  }, [menus, todayIndex, admin, surveyClosed]);
+
+  function applyDinnerIdea(dish: string) {
+    if (todayIndex < 0) return;
+    updateMenuDraft(todayIndex, 'dinner', dish);
+    void saveMenu(todayIndex, 'dinner', dish);
+  }
+
   function printWeek() {
     if (Platform.OS !== 'web') return;
     const win = window.open('', '_blank');
@@ -1070,6 +1101,27 @@ export default function PlanningScreen() {
               </Text>
             );
           })}
+        </View>
+      ) : null}
+
+      {dinnerIdeas.length > 0 ? (
+        <View style={styles.ideaCard}>
+          <Text style={styles.ideaTitle}>💡 Que cuisiner ce soir ?</Text>
+          <Text style={styles.ideaHint}>
+            Idées pas encore au menu cette semaine — touche pour remplir le dîner d’aujourd’hui.
+          </Text>
+          <View style={styles.ideaRow}>
+            {dinnerIdeas.map(dish => (
+              <Pressable
+                key={dish}
+                style={styles.ideaChip}
+                onPress={() => applyDinnerIdea(dish)}
+                accessibilityLabel={`Choisir ${dish} pour le dîner d’aujourd’hui`}
+              >
+                <Text style={styles.ideaChipText}>{dish}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -1600,6 +1652,27 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   printButtonText: { fontSize: 13, fontWeight: '700', color: '#44403C' },
+  ideaCard: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    gap: 8,
+  },
+  ideaTitle: { fontSize: 15, fontWeight: '800', color: '#1E3A8A' },
+  ideaHint: { fontSize: 12, color: '#1D4ED8' },
+  ideaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  ideaChip: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#93C5FD',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  ideaChipText: { fontSize: 13, fontWeight: '600', color: '#1E40AF' },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
