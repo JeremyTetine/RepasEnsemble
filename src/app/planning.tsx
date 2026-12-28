@@ -791,6 +791,38 @@ export default function PlanningScreen() {
     return { key, people, uncertain, absent };
   }
 
+  // Tableau « À faire pour démarrer » : calculé depuis les vraies
+  // données, il disparaît tout seul quand la famille est active.
+  const onboardingSteps = useMemo(() => {
+    if (!currentMember?.id) return [];
+    const myAnswered = Object.entries(responses).some(
+      ([key, value]) =>
+        key.endsWith(`-${currentMember.id}`) &&
+        (value.status === 'present' || value.status === 'absent')
+    );
+    const hasMenu = Object.values(menus).some(dish => dish.trim().length > 0);
+    return [
+      {
+        done: myAnswered,
+        label: 'Réponds au sondage de la semaine',
+        hint: 'dis qui mange, quand — en 1 tap par repas',
+      },
+      {
+        done: memberBirthdays.length > 1,
+        label: 'Invite un membre de ta famille',
+        hint: 'onglet Famille → Invitations, lien ou QR code',
+      },
+      {
+        done: hasMenu,
+        label: 'Choisis les menus de la semaine',
+        hint: 'un plat par jour, la liste de courses suit',
+      },
+    ];
+  }, [responses, menus, memberBirthdays.length, currentMember?.id]);
+  const onboardingDoneCount = onboardingSteps.filter(s => s.done).length;
+  const onboardingActive =
+    !readOnly && onboardingSteps.length > 0 && onboardingDoneCount < onboardingSteps.length;
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -945,6 +977,25 @@ export default function PlanningScreen() {
           <Text style={styles.noticeText}>
             Consultation seule — ton accès est en lecture seule
           </Text>
+        </View>
+      ) : null}
+
+      {onboardingActive ? (
+        <View style={styles.onboardingCard}>
+          <Text style={styles.onboardingTitle}>
+            🚀 À faire pour démarrer ({onboardingDoneCount}/{onboardingSteps.length})
+          </Text>
+          {onboardingSteps.map(step => (
+            <View key={step.label} style={styles.onboardingRow}>
+              <Text style={styles.onboardingCheck}>{step.done ? '✅' : '⬜'}</Text>
+              <View style={styles.onboardingText}>
+                <Text style={[styles.onboardingLabel, step.done && styles.onboardingLabelDone]}>
+                  {step.label}
+                </Text>
+                <Text style={styles.onboardingHint}>{step.hint}</Text>
+              </View>
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -1280,6 +1331,14 @@ const styles = StyleSheet.create({
   recapHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recapChevron: { color: '#6B5B45', fontSize: 16, fontWeight: '800' },
   recapCard: { backgroundColor: '#FFFFFF', borderColor: '#F3E2C4', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
+  onboardingCard: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14, gap: 10 },
+  onboardingTitle: { fontSize: 15, fontWeight: '800', color: '#78350F' },
+  onboardingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  onboardingCheck: { fontSize: 16, marginTop: 1 },
+  onboardingText: { flex: 1, gap: 2 },
+  onboardingLabel: { fontSize: 14, fontWeight: '700', color: '#431407' },
+  onboardingLabelDone: { color: '#166534', textDecorationLine: 'line-through' },
+  onboardingHint: { fontSize: 12, color: '#78716C' },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
