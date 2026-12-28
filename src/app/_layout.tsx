@@ -309,7 +309,7 @@ export default function TabLayout() {
       name: data.name,
       role: data.role === 'admin' ? 'admin' : 'member',
       familyId: data.family_id,
-      accessRole: data.access_role || 'membre_complet',
+      accessRole: data.access_role || 'membre',
     };
     setCurrentMember(member);
     void cacheMember(member);
