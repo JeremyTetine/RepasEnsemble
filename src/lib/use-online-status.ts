@@ -5,13 +5,16 @@ import { Platform } from 'react-native';
 // online/offline). Sur natif, retourne null : la bannière hors
 // connexion n'est pas affichée faute de détection fiable.
 export function useOnlineStatus(): boolean | null {
-  const [online, setOnline] = useState<boolean | null>(null);
+  const [online, setOnline] = useState<boolean | null>(() =>
+    Platform.OS === 'web' && typeof navigator !== 'undefined'
+      ? navigator.onLine
+      : null
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof navigator === 'undefined') {
       return;
     }
-    setOnline(navigator.onLine);
     const goOnline = () => setOnline(true);
     const goOffline = () => setOnline(false);
     window.addEventListener('online', goOnline);

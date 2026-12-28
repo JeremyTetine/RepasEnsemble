@@ -52,6 +52,7 @@ import {
 import { getFamilyInvitationUrl } from '@/lib/family-invitation-link';
 import { getFamilyInvitationErrorMessage } from '@/lib/family-invitation';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { LandingScreen } from '@/components/landing-screen';
 import { registerPushToken } from '@/lib/notifications';
 import {
   establishPasswordRecoverySession,
@@ -196,6 +197,7 @@ export default function TabLayout() {
   const [pendingConfirmationEmail, setPendingConfirmationEmail] =
     useState<string | null>(null);
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
   const online = useOnlineStatus();
   const [notice, setNotice] = useState<Notice>(null);
   const signupSessionPending = useRef(false);
@@ -1250,7 +1252,7 @@ export default function TabLayout() {
               <Text style={styles.backToLoginText}>← Retour à la connexion</Text>
             </Pressable>
           </ScrollView>
-        ) : (
+        ) : showAuth || pendingConfirmationEmail ? (
           <LinearGradient
             colors={['#FFF8E6', '#FFE3B8', '#FFCB8F']}
             start={{ x: 0.5, y: 0 }}
@@ -1532,6 +1534,19 @@ export default function TabLayout() {
             </Text>
           </ScrollView>
           </LinearGradient>
+        ) : (
+          <LandingScreen
+            onCreate={() => {
+              setNotice(null);
+              setAuthMode('signup');
+              setShowAuth(true);
+            }}
+            onLogin={() => {
+              setNotice(null);
+              setAuthMode('login');
+              setShowAuth(true);
+            }}
+          />
         )}
         </LinearGradient>
         </PasswordRecoveryContext.Provider>
