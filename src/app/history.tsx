@@ -7,11 +7,13 @@ import {
   Share,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useCurrentMember } from '@/contexts/UserContext';
+import { isReadOnlyMember } from '@/lib/member-access';
 import {
   buildMealHistory,
   formatWeekRange,
@@ -51,14 +53,27 @@ function addDaysKey(weekStart: string, days: number) {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+type MealNote = {
+  id: string | null;
+  rating: number | null;
+  notes: string;
+};
+
 export default function HistoryScreen() {
-  const { currentMember } = useCurrentMember();
+  const { currentMember, authUserId } = useCurrentMember();
   const familyId = currentMember?.familyId;
+  const admin = currentMember?.role === 'admin';
+  const readOnly = isReadOnlyMember(currentMember);
   const [weeks, setWeeks] = useState<HistoryWeek[]>([]);
   const [upcoming, setUpcoming] = useState<UpcomingWeek[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openWeeks, setOpenWeeks] = useState<Record<string, boolean>>({});
+  const [mealNotes, setMealNotes] = useState<Record<string, MealNote>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [openNoteKey, setOpenNoteKey] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const isWeekOpen = (weekStart: string) =>
     openWeeks[weekStart] ?? weekStart === currentWeekStart;
   const toggleWeek = (weekStart: string) =>
@@ -74,7 +89,7 @@ export default function HistoryScreen() {
     setLoading(true);
     try {
       const nextWeekStart = addDaysKey(currentWeekStart, 7);
-      const [responsesResult, menusResult, upcomingResponses, upcomingMenus, membersResult] =
+      const [responsesResult, menusResult, upcomingResponses, upcomingMenus, membersResult, historyNotesResult] =
         await Promise.all([
           supabase
             .from('meal_responses')
@@ -108,6 +123,12 @@ export default function HistoryScreen() {
             .from('family_members')
             .select('id, name')
             .eq('family_id', familyId),
+          supabase
+            .from('meal_history')
+            .select('id, meal_date, meal_id, rating, notes')
+            .eq('family_id', familyId)
+            .order('meal_date', { ascending: false })
+            .limit(2000),
         ]);
 
       const queryError =
@@ -115,7 +136,8 @@ export default function HistoryScreen() {
         menusResult.error ||
         upcomingResponses.error ||
         upcomingMenus.error ||
-        membersResult.error;
+        membersResult.error ||
+        historyNotesResult.error;
       if (queryError) throw queryError;
 
       setError(null);
@@ -157,6 +179,21 @@ export default function HistoryScreen() {
           ...(upcomingMenus.data || []).map(menu => menu.week_start),
         ])
       ).sort();
+      const notes: Record<string, MealNote> = {};
+      for (const row of historyNotesResult.data || []) {
+        notes[`${row.meal_date}-${row.meal_id}`] = {
+          id: row.id,
+          rating: row.rating ?? null,
+          notes: row.notes || '',
+        };
+      }
+      setMealNotes(notes);
+      setNoteDrafts(
+        Object.fromEntries(
+          Object.entries(notes).map(([key, note]) => [key, note.notes])
+        )
+      );
+
       setUpcoming(
         upcomingStarts.map(weekStart =>
           buildUpcoming(
@@ -203,6 +240,171 @@ export default function HistoryScreen() {
     win.document.close();
     win.focus();
     win.print();
+  }
+
+  function mealNoteKey(mealDate: string, mealId: string) {
+    return `${mealDate}-${mealId}`;
+  }
+
+  async function saveMealNote(
+    mealDate: string,
+    mealId: string,
+    changes: { rating?: number | null; notes?: string }
+  ) {
+    if (!familyId || !authUserId || readOnly) return;
+    const key = mealNoteKey(mealDate, mealId);
+    const existing = mealNotes[key];
+    const next: MealNote = {
+      id: existing?.id ?? null,
+      rating: changes.rating !== undefined ? changes.rating : existing?.rating ?? null,
+      notes: changes.notes !== undefined ? changes.notes : existing?.notes || '',
+    };
+    if (next.rating === null && !next.notes.trim()) {
+      if (existing?.id) {
+        const { error } = await supabase
+          .from('meal_history')
+          .delete()
+          .eq('id', existing.id)
+          .eq('family_id', familyId);
+        if (error) return;
+        setMealNotes(previous => {
+          const copy = { ...previous };
+          delete copy[key];
+          return copy;
+        });
+      }
+      return;
+    }
+    setBusyKey(`note-${key}`);
+    try {
+      if (existing?.id) {
+        const { error } = await supabase
+          .from('meal_history')
+          .update({ rating: next.rating, notes: next.notes || null })
+          .eq('id', existing.id)
+          .eq('family_id', familyId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('meal_history')
+          .insert({
+            family_id: familyId,
+            meal_date: mealDate,
+            meal_id: mealId,
+            rating: next.rating,
+            notes: next.notes || null,
+            created_by: authUserId,
+          })
+          .select('id')
+          .single();
+        if (error) throw error;
+        next.id = data?.id ?? null;
+      }
+      setMealNotes(previous => ({ ...previous, [key]: next }));
+    } catch {
+      setNotice('Impossible d’enregistrer la note. Réessaie.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function remakeDish(weekStart: string, dayIndex: number, mealId: string, dish: string) {
+    if (!familyId || !admin) return;
+    const slotKey = `${weekStart}-${dayIndex}-${mealId}`;
+    setBusyKey(`remake-${slotKey}`);
+    setNotice(null);
+    try {
+      const { error } = await supabase.from('weekly_menus').upsert(
+        {
+          family_id: familyId,
+          week_start: currentWeekStart,
+          day_index: dayIndex,
+          meal_id: mealId,
+          dish,
+        },
+        { onConflict: 'family_id,week_start,day_index,meal_id' }
+      );
+      if (error) throw error;
+      setNotice(`« ${dish} » reporté dans la semaine en cours.`);
+    } catch {
+      setNotice('Impossible de reporter le plat. Réessaie.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  function renderMealExtras(
+    mealDate: string,
+    mealId: string,
+    weekStart: string,
+    dayIndex: number,
+    dish: string | null | undefined
+  ) {
+    const key = mealNoteKey(mealDate, mealId);
+    const note = mealNotes[key];
+    const rating = note?.rating ?? null;
+    const noteOpen = openNoteKey === key;
+    return (
+      <View style={styles.mealExtras}>
+        <View style={styles.mealExtrasRow}>
+          {[1, 2, 3, 4, 5].map(star => (
+            <Pressable
+              key={star}
+              accessibilityLabel={`Noter ${star} sur 5`}
+              disabled={readOnly || busyKey === `note-${key}`}
+              onPress={() =>
+                void saveMealNote(mealDate, mealId, {
+                  rating: rating === star ? null : star,
+                })
+              }
+              hitSlop={4}
+            >
+              <Text style={styles.star}>
+                {rating !== null && star <= rating ? '★' : '☆'}
+              </Text>
+            </Pressable>
+          ))}
+          <Pressable
+            accessibilityLabel={noteOpen ? 'Masquer la note' : 'Ajouter une note'}
+            onPress={() =>
+              setOpenNoteKey(noteOpen ? null : key)
+            }
+          >
+            <Text style={styles.noteToggle}>
+              {note?.notes ? '💬' : '✏️'}
+            </Text>
+          </Pressable>
+          {admin && dish?.trim() ? (
+            <Pressable
+              accessibilityLabel={`Refaire ${dish}`}
+              disabled={busyKey === `remake-${weekStart}-${dayIndex}-${mealId}`}
+              onPress={() =>
+                void remakeDish(weekStart, dayIndex, mealId, dish.trim())
+              }
+            >
+              <Text style={styles.remakeText}>↻ Refaire</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {noteOpen ? (
+          <TextInput
+            style={styles.noteInput}
+            value={noteDrafts[key] ?? note?.notes ?? ''}
+            onChangeText={value =>
+              setNoteDrafts(previous => ({ ...previous, [key]: value }))
+            }
+            onEndEditing={() =>
+              void saveMealNote(mealDate, mealId, {
+                notes: noteDrafts[key] ?? note?.notes ?? '',
+              })
+            }
+            placeholder="Note familiale (goût, variante…)"
+            placeholderTextColor="#A8A29E"
+            multiline
+          />
+        ) : null}
+      </View>
+    );
   }
 
   if (loading) {
@@ -312,6 +514,14 @@ export default function HistoryScreen() {
             </View>
           </View>
         ))}
+        {notice ? (
+          <View style={styles.noticeCard}>
+            <Text style={styles.noticeText}>{notice}</Text>
+            <Pressable onPress={() => setNotice(null)} accessibilityLabel="Fermer">
+              <Text style={styles.noticeClose}>✕</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {error ? (
           <View style={styles.errorCard}>
             <Text style={styles.errorTitle}>Historique indisponible</Text>
@@ -375,6 +585,13 @@ export default function HistoryScreen() {
                                 {meal.people}{' '}
                                 {plural(meal.people, 'personne', 'personnes')}
                               </Text>
+                              {renderMealExtras(
+                                addDaysKey(week.weekStart, dayIndex),
+                                column.id,
+                                week.weekStart,
+                                dayIndex,
+                                meal.dish
+                              )}
                             </>
                           ) : (
                             <Text style={styles.mealEmpty}>—</Text>
@@ -493,6 +710,36 @@ const styles = StyleSheet.create({
   mealPeople: { color: '#78847B', fontSize: 12, marginTop: 3 },
   mealEmpty: { color: '#B9C4B9', fontSize: 14 },
   mealNames: { color: '#A16207', fontSize: 12, marginTop: 3 },
+  mealExtras: { marginTop: 6, gap: 6 },
+  mealExtrasRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  star: { fontSize: 15, color: '#D97706' },
+  noteToggle: { fontSize: 14 },
+  remakeText: { color: '#315B45', fontSize: 12, fontWeight: '800' },
+  noteInput: {
+    backgroundColor: '#F7F8F4',
+    borderColor: '#E8EDE7',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12,
+    color: '#263D32',
+    minHeight: 56,
+    textAlignVertical: 'top',
+  },
+  noticeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#EFF7EF',
+    borderColor: '#B7D9C3',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  noticeText: { color: '#315B45', fontWeight: '700', fontSize: 13, flex: 1 },
+  noticeClose: { color: '#315B45', fontWeight: '800', marginLeft: 10 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 15,
