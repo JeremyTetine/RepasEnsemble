@@ -1093,19 +1093,40 @@ export default function TabLayout() {
               </Text>
 
               <View style={styles.card}>
-                {[
-                  ['✅', 'Réponds au sondage de la semaine', 'dis qui mange, quand'],
-                  ['🔗', 'Invite tes proches', 'WhatsApp ou SMS en 1 geste'],
-                  ['🍽️', 'Choisis les menus ensemble', 'et la liste de courses se fait toute seule'],
-                ].map(([emoji, step, detail]) => (
-                  <View key={step} style={styles.welcomeStep}>
-                    <Text style={styles.welcomeStepEmoji}>{emoji}</Text>
-                    <View style={styles.welcomeStepText}>
-                      <Text style={styles.welcomeStepTitle}>{step}</Text>
-                      <Text style={styles.welcomeStepDetail}>{detail}</Text>
-                    </View>
+                <View style={styles.welcomeStep}>
+                  <Text style={styles.welcomeStepEmoji}>✅</Text>
+                  <View style={styles.welcomeStepText}>
+                    <Text style={styles.welcomeStepTitle}>
+                      Étape 1 · Famille créée
+                    </Text>
+                    <Text style={styles.welcomeStepDetail}>
+                      {createdFamilyName
+                        ? `« ${createdFamilyName} » est prête.`
+                        : 'Ton foyer est prêt.'}{' '}
+                      Tu peux inviter tes proches pour qu’ils confirment leurs présences.
+                    </Text>
                   </View>
-                ))}
+                </View>
+
+                <View style={styles.welcomeStep}>
+                  <Text style={styles.welcomeStepEmoji}>👥</Text>
+                  <View style={styles.welcomeStepText}>
+                    <Text style={styles.welcomeStepTitle}>Étape 2 · Ajoute tes proches</Text>
+                    <Text style={styles.welcomeStepDetail}>
+                      Envoie une invitation : chacun utilise l’adresse e-mail invitée.
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.welcomeStep}>
+                  <Text style={styles.welcomeStepEmoji}>📅</Text>
+                  <View style={styles.welcomeStepText}>
+                    <Text style={styles.welcomeStepTitle}>Étape 3 · Première semaine</Text>
+                    <Text style={styles.welcomeStepDetail}>
+                      Réponds au sondage, choisis les menus : la liste de courses se fait toute seule.
+                    </Text>
+                  </View>
+                </View>
               </View>
 
               {noticeElement}
@@ -1132,6 +1153,17 @@ export default function TabLayout() {
                 disabled={invitingFirstMembers}
               >
                 <Text style={styles.secondaryActionText}>Partager autrement…</Text>
+              </Pressable>
+              <Pressable
+                style={styles.loginButton}
+                onPress={() => {
+                  setFamilyJustCreated(false);
+                  router.push('/planning');
+                }}
+              >
+                <Text style={styles.loginButtonText}>
+                  Commencer ma première semaine →
+                </Text>
               </Pressable>
               <Pressable
                 style={styles.backToLogin}

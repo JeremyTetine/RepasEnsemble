@@ -45,6 +45,10 @@ import {
   ViewStyle,
 } from 'react-native';
 import {
+  WEEK_TEMPLATES,
+  type WeekTemplate,
+} from '@/lib/week-templates';
+import {
   buildSmsMenuUrl,
   buildWeeklyMenuMessage,
   buildWhatsAppMenuUrl,
@@ -586,6 +590,124 @@ export default function PlanningScreen() {
     }
   }
 
+  function updateMenuDraft(dayIndex: number, mealId: string, dish: string) {
+    if (!admin || isSurveyPeriodClosed(WEEK_KEY, new Date())) return;
+    const key = `${dayIndex}-${mealId}`;
+    dirtyMenuKeys.current.add(key);
+    setMenus(previous => ({ ...previous, [key]: dish }));
+  }
+
+  async function saveMenu(dayIndex: number, mealId: string) {
+    if (!admin || !currentMember?.familyId) return;
+    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
+      setFeedback({
+        type: 'info',
+        message: `Menus clôturés : les plats ne sont plus modifiables depuis ${SURVEY_CLOSE_LABEL}.`,
+      });
+      return;
+    }
+
+    const key = `${dayIndex}-${mealId}`;
+    const dish = (menus[key] || '').trim();
+    const serverDish = (serverMenus.current[key] || '').trim();
+    if (dish === serverDish) {
+      dirtyMenuKeys.current.delete(key);
+      return;
+    }
+
+    setSavingKey(`menu-${key}`);
+    setFeedback(null);
+
+    try {
+      const { error } = await supabase
+        .from('weekly_menus')
+        .upsert(
+          {
+            family_id: currentMember.familyId,
+            week_start: WEEK_KEY,
+            day_index: dayIndex,
+            meal_id: mealId,
+            dish,
+          },
+          { onConflict: 'family_id,week_start,day_index,meal_id' }
+        );
+
+      if (error) throw error;
+
+      dirtyMenuKeys.current.delete(key);
+      serverMenus.current[key] = dish;
+      setMenus(previous => ({ ...previous, [key]: dish }));
+      setFeedback({
+        type: 'success',
+        message: 'Le plat du repas a été enregistré.',
+      });
+    } catch (error) {
+      console.error('Enregistrement du menu impossible', error);
+      setFeedback({
+        type: 'error',
+        message: 'Impossible d’enregistrer le plat. Vérifie ta connexion, puis réessaie.',
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  async function applyWeekTemplate(template: WeekTemplate) {
+    if (!admin || !currentMember?.familyId) return;
+    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
+      setFeedback({
+        type: 'info',
+        message: `Menus clôturés : les plats ne sont plus modifiables depuis ${SURVEY_CLOSE_LABEL}.`,
+      });
+      return;
+    }
+
+    setSavingKey('week-template');
+    setFeedback(null);
+
+    try {
+      const rows = Object.entries(template.dishes).map(([key, dish]) => {
+        const [dayPart, mealPart] = key.split('-');
+        return {
+          family_id: currentMember.familyId,
+          week_start: WEEK_KEY,
+          day_index: Number(dayPart),
+          meal_id: mealPart,
+          dish,
+        };
+      });
+
+      const { error } = await supabase
+        .from('weekly_menus')
+        .upsert(rows, {
+          onConflict: 'family_id,week_start,day_index,meal_id',
+        });
+
+      if (error) throw error;
+
+      dirtyMenuKeys.current.clear();
+      const applied: Record<string, string> = {};
+      for (const row of rows) {
+        const key = `${row.day_index}-${row.meal_id}`;
+        applied[key] = row.dish;
+        serverMenus.current[key] = row.dish;
+      }
+      setMenus(previous => ({ ...previous, ...applied }));
+      setFeedback({
+        type: 'success',
+        message: `Semaine « ${template.label} » appliquée. Tu peux modifier chaque plat.`,
+      });
+    } catch (error) {
+      console.error('Application de la semaine type impossible', error);
+      setFeedback({
+        type: 'error',
+        message: 'Impossible d’appliquer la semaine type. Vérifie ta connexion, puis réessaie.',
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
   async function saveResponse(
     dayIndex: number,
     mealId: string,
@@ -823,6 +945,8 @@ export default function PlanningScreen() {
   const onboardingActive =
     !readOnly && onboardingSteps.length > 0 && onboardingDoneCount < onboardingSteps.length;
 
+  const hasAnyMenu = Object.values(menus).some(dish => dish.trim().length > 0);
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -995,6 +1119,29 @@ export default function PlanningScreen() {
                 <Text style={styles.onboardingHint}>{step.hint}</Text>
               </View>
             </View>
+          ))}
+        </View>
+      ) : null}
+
+      {admin && !surveyClosed && !hasAnyMenu ? (
+        <View style={styles.templateCard}>
+          <Text style={styles.templateTitle}>🧺 Pas encore de menus ?</Text>
+          <Text style={styles.templateHint}>
+            Applique une semaine type en un geste, tu pourras modifier chaque plat.
+          </Text>
+          {WEEK_TEMPLATES.map(template => (
+            <Pressable
+              key={template.id}
+              style={[
+                styles.templateButton,
+                savingKey === 'week-template' && styles.templateButtonDisabled,
+              ]}
+              disabled={savingKey === 'week-template'}
+              onPress={() => void applyWeekTemplate(template)}
+            >
+              <Text style={styles.templateButtonTitle}>{template.label}</Text>
+              <Text style={styles.templateButtonDesc}>{template.description}</Text>
+            </Pressable>
           ))}
         </View>
       ) : null}
@@ -1176,6 +1323,28 @@ export default function PlanningScreen() {
                       </View>
                     ) : null}
 
+                    {admin ? (
+                      <TextInput
+                        style={[
+                          styles.dishInput,
+                          surveyClosed && styles.dishInputLocked,
+                        ]}
+                        value={menus[key] ?? ''}
+                        onChangeText={value =>
+                          updateMenuDraft(dayIndex, meal.id, value)
+                        }
+                        onBlur={() => void saveMenu(dayIndex, meal.id)}
+                        placeholder={
+                          surveyClosed ? '' : 'Quel plat ce jour-là ?'
+                        }
+                        placeholderTextColor="#A8A29E"
+                        editable={
+                          !surveyClosed && savingKey !== `menu-${key}`
+                        }
+                        accessibilityLabel={`Plat pour ${day} — ${meal.label}`}
+                      />
+                    ) : null}
+
                     <View style={styles.mealExtras}>
                       {dayLabels.length > 0 && (response.guests || 0) === 0 ? (
                         <Text style={styles.eventGuestsHint}>
@@ -1339,6 +1508,40 @@ const styles = StyleSheet.create({
   onboardingLabel: { fontSize: 14, fontWeight: '700', color: '#431407' },
   onboardingLabelDone: { color: '#166534', textDecorationLine: 'line-through' },
   onboardingHint: { fontSize: 12, color: '#78716C' },
+  templateCard: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#6EE7B7',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    gap: 10,
+  },
+  templateTitle: { fontSize: 15, fontWeight: '800', color: '#064E3B' },
+  templateHint: { fontSize: 12, color: '#047857' },
+  templateButton: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#A7F3D0',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    gap: 2,
+  },
+  templateButtonDisabled: { opacity: 0.6 },
+  templateButtonTitle: { fontSize: 14, fontWeight: '700', color: '#065F46' },
+  templateButtonDesc: { fontSize: 12, color: '#78716C' },
+  dishInput: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E7E5E4',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 14,
+    color: '#1C1917',
+    marginBottom: 8,
+  },
+  dishInputLocked: { backgroundColor: '#F5F5F4' },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
