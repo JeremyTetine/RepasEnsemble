@@ -49,6 +49,10 @@ import {
   type WeekTemplate,
 } from '@/lib/week-templates';
 import {
+  buildWeekPrintHtml,
+  type WeekPrintRow,
+} from '@/lib/week-print';
+import {
   buildSmsMenuUrl,
   buildWeeklyMenuMessage,
   buildWhatsAppMenuUrl,
@@ -947,6 +951,41 @@ export default function PlanningScreen() {
 
   const hasAnyMenu = Object.values(menus).some(dish => dish.trim().length > 0);
 
+  const weekPrintRows = useMemo<WeekPrintRow[]>(() => {
+    const rows: WeekPrintRow[] = [];
+    for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
+      for (const meal of meals.filter(meal =>
+        getSurveyMealsForDay(dayIndex).some(slot => slot.id === meal.id)
+      )) {
+        const key = `${dayIndex}-${meal.id}`;
+        rows.push({
+          day: days[dayIndex],
+          date: formatDayDate(WEEK_KEY, dayIndex),
+          meal: meal.label,
+          dish: (menus[key] || '').trim(),
+          people: buildMealSummary(dayIndex, meal.id).people,
+        });
+      }
+    }
+    return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menus, responses, WEEK_KEY]);
+
+  function printWeek() {
+    if (Platform.OS !== 'web') return;
+    const win = window.open('', '_blank');
+    if (!win) return;
+    win.document.write(
+      buildWeekPrintHtml(
+        weekPrintRows,
+        `du ${formatDateKey(week.startKey)} au ${formatDateKey(week.endKey)}`
+      )
+    );
+    win.document.close();
+    win.focus();
+    win.print();
+  }
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -1005,6 +1044,14 @@ export default function PlanningScreen() {
           </Text>
         </Pressable>
       </View>
+
+      {Platform.OS === 'web' ? (
+        <Pressable style={styles.printButton} onPress={printWeek}>
+          <Text style={styles.printButtonText}>
+            🖨️ Imprimer / PDF de la semaine
+          </Text>
+        </Pressable>
+      ) : null}
 
       <InstallPrompt />
 
@@ -1542,6 +1589,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   dishInputLocked: { backgroundColor: '#F5F5F4' },
+  printButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E7E5E4',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  printButtonText: { fontSize: 13, fontWeight: '700', color: '#44403C' },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
