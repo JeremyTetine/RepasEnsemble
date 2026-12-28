@@ -7,23 +7,45 @@ import Animated, { Keyframe, Easing } from 'react-native-reanimated';
 import classes from './animated-icon.module.css';
 const DURATION = 300;
 
-const SPLASH_HOLD_MS = 1600;
-const SPLASH_FADE_MS = 500;
-
 export function AnimatedSplashOverlay() {
   const [visible, setVisible] = useState(true);
   const [opacity] = useState(() => new RNAnimated.Value(1));
+  const [logoOpacity] = useState(() => new RNAnimated.Value(0));
+  const [nameOpacity] = useState(() => new RNAnimated.Value(0));
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      RNAnimated.timing(opacity, {
-        toValue: 0,
-        duration: SPLASH_FADE_MS,
-        useNativeDriver: true,
-      }).start(() => setVisible(false));
-    }, SPLASH_HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [opacity]);
+    // Le logo apparaît en premier, le nom suit, puis tout fond.
+    const animation = RNAnimated.parallel([
+      RNAnimated.sequence([
+        RNAnimated.delay(150),
+        RNAnimated.timing(logoOpacity, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+      ]),
+      RNAnimated.sequence([
+        RNAnimated.delay(850),
+        RNAnimated.timing(nameOpacity, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+      ]),
+      RNAnimated.sequence([
+        RNAnimated.delay(2300),
+        RNAnimated.timing(opacity, {
+          toValue: 0,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+    animation.start(({ finished }) => {
+      if (finished) setVisible(false);
+    });
+    return () => animation.stop();
+  }, [opacity, logoOpacity, nameOpacity]);
 
   if (!visible) return null;
 
@@ -35,12 +57,16 @@ export function AnimatedSplashOverlay() {
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <Image
-        style={styles.splashLogo}
-        source={require('@/assets/images/logo-repas-ensemble.png')}
-        contentFit="contain"
-      />
-      <Text style={styles.splashName}>Repas Ensemble</Text>
+      <RNAnimated.View style={{ opacity: logoOpacity }}>
+        <Image
+          style={styles.splashLogo}
+          source={require('@/assets/images/splash-icon.png')}
+          contentFit="contain"
+        />
+      </RNAnimated.View>
+      <RNAnimated.View style={{ opacity: nameOpacity }}>
+        <Text style={styles.splashName}>Repas Ensemble</Text>
+      </RNAnimated.View>
     </RNAnimated.View>
   );
 }

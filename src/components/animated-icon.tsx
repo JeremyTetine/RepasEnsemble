@@ -6,7 +6,7 @@ import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 1600;
+const DURATION = 2600;
 
 export function AnimatedSplashOverlay() {
   const [animate, setAnimate] = useState(false);
@@ -14,15 +14,17 @@ export function AnimatedSplashOverlay() {
 
   if (!visible) return null;
 
+  // Fondu global : le logo et le nom sont visibles pendant ~70 %
+  // de la durée puis tout disparaît en douceur.
   const splashKeyframe = new Keyframe({
     0: {
       transform: [{ scale: 1 }],
       opacity: 1,
     },
-    55: {
+    70: {
       opacity: 1,
     },
-    80: {
+    88: {
       opacity: 0,
       easing: Easing.elastic(0.7),
     },
@@ -33,16 +35,35 @@ export function AnimatedSplashOverlay() {
     },
   });
 
-  const image = (
-    <>
-      <Image
-        style={styles.splashLogo}
-        source={require('@/assets/images/logo-repas-ensemble.png')}
-        contentFit="contain"
-      />
-      <Text style={styles.splashName}>Repas Ensemble</Text>
-    </>
-  );
+  // Le logo apparaît en premier (~0,8 s)…
+  const logoInKeyframe = new Keyframe({
+    0: {
+      opacity: 0,
+      transform: [{ scale: 0.8 }],
+    },
+    100: {
+      opacity: 1,
+      transform: [{ scale: 1 }],
+      easing: Easing.elastic(0.8),
+    },
+  });
+
+  // …puis le nom le rejoint (~1,5 s).
+  const nameInKeyframe = new Keyframe({
+    0: {
+      opacity: 0,
+      transform: [{ translateY: 10 }],
+    },
+    40: {
+      opacity: 0,
+      transform: [{ translateY: 10 }],
+    },
+    100: {
+      opacity: 1,
+      transform: [{ translateY: 0 }],
+      easing: Easing.out(Easing.quad),
+    },
+  });
 
   return animate ? (
     <Animated.View
@@ -53,7 +74,16 @@ export function AnimatedSplashOverlay() {
         }
       })}
       style={styles.splashOverlay}>
-      {image}
+      <Animated.View entering={logoInKeyframe.duration(800)}>
+        <Image
+          style={styles.splashLogo}
+          source={require('@/assets/images/splash-icon.png')}
+          contentFit="contain"
+        />
+      </Animated.View>
+      <Animated.View entering={nameInKeyframe.duration(1500)}>
+        <Text style={styles.splashName}>Repas Ensemble</Text>
+      </Animated.View>
     </Animated.View>
   ) : (
     <View
@@ -62,9 +92,8 @@ export function AnimatedSplashOverlay() {
           setAnimate(true);
         });
       }}
-      style={styles.splashOverlay}>
-      {image}
-    </View>
+      style={styles.splashOverlay}
+    />
   );
 }
 
