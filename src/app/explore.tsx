@@ -839,23 +839,40 @@ function AccountPanel({
     }
   }
 
+  const memberRoleLabel =
+    currentMember?.role === 'admin'
+      ? 'Administrateur'
+      : currentMember?.accessRole === 'invite'
+        ? 'Invité (lecture seule)'
+        : 'Membre';
+  const initials = (currentMember?.name || '?')
+    .split(/\s+/)
+    .map(part => part.charAt(0))
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      {/* Profil */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Profil</Text>
-        <Text style={styles.label}>Prénom</Text>
-        <Text style={styles.value}>{currentMember?.name || 'Non renseigné'}</Text>
-        <Text style={styles.label}>E-mail</Text>
-        <Text style={styles.value}>{email || '—'}</Text>
-        <Text style={styles.label}>Rôle dans la famille</Text>
-        <Text style={styles.value}>
-          {currentMember?.role === 'admin'
-            ? 'Administrateur'
-            : currentMember?.accessRole === 'invite'
-              ? 'Invité (lecture seule)'
-              : 'Membre'}
-        </Text>
+      {/* En-tête profil */}
+      <View style={styles.profileCard}>
+        <View
+          style={[
+            styles.profileAvatar,
+            { backgroundColor: avatarColor(currentMember?.id || 'moi') },
+          ]}
+        >
+          <Text style={styles.profileAvatarText}>{initials}</Text>
+        </View>
+        <View style={styles.profileInfo}>
+          <Text style={styles.profileName}>
+            {currentMember?.name || 'Mon compte'}
+          </Text>
+          <Text style={styles.profileEmail}>{email || ' '}</Text>
+          <View style={styles.roleChip}>
+            <Text style={styles.roleChipText}>{memberRoleLabel}</Text>
+          </View>
+        </View>
       </View>
 
       {/* Préférences */}
@@ -866,17 +883,21 @@ function AccountPanel({
           les menus.
         </Text>
         <Pressable
-          style={styles.secondaryButton}
+          style={styles.rowLink}
           onPress={() => router.push('/preferences' as never)}
         >
-          <Text style={styles.secondaryButtonText}>Ouvrir mes préférences</Text>
+          <Text style={styles.rowLinkText}>Ouvrir mes préférences</Text>
+          <Text style={styles.rowLinkChevron}>›</Text>
         </Pressable>
       </View>
 
       {/* Dates et nutrition */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>🎂 Dates et besoins</Text>
-        <Text style={styles.label}>Date de naissance (visible par ta famille)</Text>
+        <Text style={styles.fieldLabel}>Date de naissance</Text>
+        <Text style={styles.fieldHint}>
+          Visible par ta famille, dans le calendrier.
+        </Text>
         <TextInput
           style={styles.input}
           value={birthDate}
@@ -893,10 +914,11 @@ function AccountPanel({
         ) : null}
         {birthMessage ? <Text style={styles.message}>{birthMessage}</Text> : null}
 
-        <Text style={styles.label}>Mon besoin journalier (privé, facultatif)</Text>
-        <Text style={styles.hint}>
-          Sert à comparer les repas à ton besoin, en kcal et en kJ. Ta famille
-          ne le voit pas. Repère indicatif, pas un avis médical.
+        <View style={styles.divider} />
+        <Text style={styles.fieldLabel}>Mon besoin journalier</Text>
+        <Text style={styles.fieldHint}>
+          Sert à comparer les repas à ton besoin, en kcal et en kJ. Privé :
+          ta famille ne le voit pas.
         </Text>
         <TextInput
           style={styles.input}
@@ -957,8 +979,8 @@ function AccountPanel({
             sont pas finies. Sur iPhone, installe d’abord le site sur ton
             écran d’accueil.
           </Text>
-          <Pressable style={styles.secondaryButton} onPress={() => void activerNotifications()}>
-            <Text style={styles.secondaryButtonText}>Activer les notifications</Text>
+          <Pressable style={styles.smallButton} onPress={() => void activerNotifications()}>
+            <Text style={styles.smallButtonText}>Activer les notifications</Text>
           </Pressable>
           {notifMessage ? <Text style={styles.message}>{notifMessage}</Text> : null}
         </View>
@@ -966,11 +988,15 @@ function AccountPanel({
 
       {/* Recettes Ensemble */}
       <View style={styles.sisterCard}>
-        <Text style={styles.sisterTitle}>🍽️ Recettes Ensemble</Text>
-        <Text style={styles.sisterHint}>
-          Le site compagnon pour tes recettes : catalogue personnel, favoris
-          et recettes de la communauté. Même compte, même adresse e-mail.
-        </Text>
+        <View style={styles.sisterHeader}>
+          <Text style={styles.sisterEmoji}>🍽️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sisterTitle}>Recettes Ensemble</Text>
+            <Text style={styles.sisterHint}>
+              Catalogue, favoris et recettes de la communauté.
+            </Text>
+          </View>
+        </View>
         <Pressable style={styles.sisterButton} onPress={() => void openRecettesEnsemble()}>
           <Text style={styles.sisterButtonText}>Ouvrir Recettes Ensemble</Text>
         </Pressable>
@@ -980,7 +1006,7 @@ function AccountPanel({
       {!readOnly ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>🔐 Sécurité</Text>
-          <Text style={styles.label}>Nouveau mot de passe</Text>
+          <Text style={styles.fieldLabel}>Nouveau mot de passe</Text>
           <TextInput
             style={styles.input}
             value={newPassword}
@@ -990,7 +1016,7 @@ function AccountPanel({
             secureTextEntry
             autoCapitalize="none"
           />
-          <Text style={styles.label}>Confirmer le mot de passe</Text>
+          <Text style={styles.fieldLabel}>Confirmer le mot de passe</Text>
           <TextInput
             style={styles.input}
             value={confirmPassword}
@@ -1018,24 +1044,21 @@ function AccountPanel({
       {/* Données */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>🔒 Données et confidentialité</Text>
-        <Text style={styles.cardHint}>
-          Consulte ce que l’application stocke et comment exercer tes droits.
-        </Text>
         <Pressable
-          style={styles.secondaryButton}
+          style={styles.rowLink}
           onPress={() => router.push('/legal' as never)}
         >
-          <Text style={styles.secondaryButtonText}>
+          <Text style={styles.rowLinkText}>
             Confidentialité & mentions légales
           </Text>
+          <Text style={styles.rowLinkChevron}>›</Text>
         </Pressable>
         <Pressable
-          style={[styles.secondaryButton, { marginTop: 8 }]}
+          style={[styles.rowLink, { borderTopWidth: 1, borderTopColor: '#F3EDE0' }]}
           onPress={() => router.push('/history' as never)}
         >
-          <Text style={styles.secondaryButtonText}>
-            Exporter mes repas (CSV / PDF)
-          </Text>
+          <Text style={styles.rowLinkText}>Exporter mes repas (CSV / PDF)</Text>
+          <Text style={styles.rowLinkChevron}>›</Text>
         </Pressable>
       </View>
 
@@ -1050,7 +1073,7 @@ function AccountPanel({
         </Text>
       </Pressable>
 
-      {/* Zone dangereuse */}
+      {/* Zone sensible */}
       <View style={styles.dangerZone}>
         <Text style={styles.dangerTitle}>Zone sensible</Text>
         <Pressable
@@ -1285,14 +1308,63 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   /* Compte */
-  label: {
-    color: '#78847B',
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 10,
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#F0E4C8',
+    padding: 18,
+    marginTop: 12,
+    marginBottom: 12,
   },
-  value: { color: '#24352B', fontSize: 16, fontWeight: '800', marginTop: 3 },
-  hint: { color: '#78847B', fontSize: 12, lineHeight: 18, marginTop: 4 },
+  profileAvatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatarText: { color: '#FFFFFF', fontWeight: '800', fontSize: 24 },
+  profileInfo: { flex: 1 },
+  profileName: { color: '#24352B', fontSize: 20, fontWeight: '800' },
+  profileEmail: {
+    color: '#78847B',
+    fontSize: 13,
+    marginTop: 2,
+  },
+  roleChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FEF3C7',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 8,
+  },
+  roleChipText: { color: '#78350F', fontSize: 12, fontWeight: '800' },
+  fieldLabel: {
+    color: '#24352B',
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 12,
+  },
+  fieldHint: { color: '#78847B', fontSize: 12, lineHeight: 17, marginTop: 2 },
+  divider: {
+    height: 1,
+    backgroundColor: '#F3EDE0',
+    marginVertical: 16,
+  },
+  rowLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    marginTop: 4,
+  },
+  rowLinkText: { color: '#315B45', fontSize: 14, fontWeight: '700' },
+  rowLinkChevron: { color: '#A8A29E', fontSize: 22, fontWeight: '800' },
   input: {
     borderWidth: 1,
     borderColor: '#D8E2D8',
@@ -1322,14 +1394,6 @@ const styles = StyleSheet.create({
   unitChoiceSelected: { backgroundColor: '#57534E' },
   unitText: { color: '#6B655C', fontSize: 12, fontWeight: '700' },
   unitTextSelected: { color: '#FFFFFF' },
-  secondaryButton: {
-    backgroundColor: '#E8E4DE',
-    padding: 13,
-    borderRadius: 11,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  secondaryButtonText: { color: '#57534E', fontWeight: '800', fontSize: 14 },
   sisterCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -1338,6 +1402,8 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
   },
+  sisterHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sisterEmoji: { fontSize: 22 },
   sisterTitle: { color: '#BE123C', fontSize: 16, fontWeight: '800' },
   sisterHint: { color: '#78847B', fontSize: 13, lineHeight: 19, marginTop: 6 },
   sisterButton: {
