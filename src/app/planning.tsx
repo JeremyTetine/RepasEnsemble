@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { trackActivation } from '@/lib/activation';
 import { useCurrentMember } from '@/contexts/UserContext';
 import {
   birthdayGuestSuggestion,
@@ -988,6 +989,7 @@ export default function PlanningScreen() {
 
       if (error) throw error;
 
+      trackActivation('first_response', `first_response_${currentMember.id}`);
       dirtyResponseKeys.current.delete(responseKey);
       setResponses(previous => ({
         ...previous,

@@ -51,6 +51,7 @@ import {
 } from '@/lib/family-invitation-share';
 import { getFamilyInvitationUrl } from '@/lib/family-invitation-link';
 import { getFamilyInvitationErrorMessage } from '@/lib/family-invitation';
+import { trackActivation } from '@/lib/activation';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { LandingScreen } from '@/components/landing-screen';
 import { registerPushToken } from '@/lib/notifications';
@@ -750,6 +751,7 @@ export default function TabLayout() {
         },
       });
 
+      trackActivation('signup');
       setPassword('');
       if (outcome === 'confirmation-required') {
         setPendingConfirmationEmail(cleanEmail);
@@ -923,6 +925,7 @@ export default function TabLayout() {
       }
       setCreatedFamilyName(cleanName);
       setFamilyJustCreated(true);
+      trackActivation('family_created');
       setFamilyName('');
     } catch (error: unknown) {
       const detail =
@@ -958,6 +961,7 @@ export default function TabLayout() {
       if (error) throw error;
       const created = Array.isArray(data) ? data[0] : data;
       if (!created?.token) throw new Error('Invitation non créée.');
+      trackActivation('invitation_sent');
 
       const url = getFamilyInvitationUrl(created.token);
       const message = buildFamilyInvitationMessage(url);

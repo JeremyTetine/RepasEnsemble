@@ -19,6 +19,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { useCurrentMember } from '@/contexts/UserContext';
 import { supabase } from '@/lib/supabase';
 import { sendFamilyInvitationEmail } from '@/lib/family-invitation-email';
+import { trackActivation } from '@/lib/activation';
 import {
   copyFamilyInvitationLink,
   getFamilyInvitationUrl,
@@ -134,6 +135,7 @@ export default function InvitationsScreen() {
 
       setInvitedEmail('');
       await loadInvitations();
+      trackActivation('invitation_sent');
 
       setInvitationNotice({
         type: 'success',
@@ -217,6 +219,7 @@ export default function InvitationsScreen() {
         message:
           'Invitation QR créée. Présente ce code uniquement au membre que tu souhaites inviter.',
       });
+      trackActivation('invitation_sent');
     } catch (error: unknown) {
       const message =
         error instanceof Error
@@ -275,6 +278,7 @@ export default function InvitationsScreen() {
         type: 'success',
         message: 'Lien familial créé. Partage-le en un geste ci-dessus.',
       });
+      trackActivation('invitation_sent');
     } catch (error: unknown) {
       const message =
         error instanceof Error
