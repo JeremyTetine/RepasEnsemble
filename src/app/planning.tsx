@@ -92,6 +92,16 @@ type WeekEventRow = {
   title: string;
 };
 
+type AssignmentStatus = 'pending' | 'done' | 'skipped';
+
+type AssignmentRow = {
+  id: string;
+  meal_date: string;
+  meal_id: string;
+  member_id: string;
+  status: AssignmentStatus;
+};
+
 type BirthdayRow = {
   id: string;
   name: string;
@@ -189,6 +199,8 @@ export default function PlanningScreen() {
   const [menus, setMenus] = useState<Record<string, string>>({});
   const [weekEvents, setWeekEvents] = useState<WeekEventRow[]>([]);
   const [memberBirthdays, setMemberBirthdays] = useState<BirthdayRow[]>([]);
+  const [assignments, setAssignments] = useState<Record<string, AssignmentRow>>({});
+  const [assignOpen, setAssignOpen] = useState(false);
   const [mealWishesAvailable, setMealWishesAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -333,6 +345,7 @@ export default function PlanningScreen() {
       if (!currentMember?.familyId) {
         setResponses({});
         setMenus({});
+        setAssignments({});
         setWeekEvents([]);
         setMemberBirthdays([]);
         setLoading(false);
@@ -343,7 +356,7 @@ export default function PlanningScreen() {
       setLoadError(null);
 
       try {
-        const [responsesResult, menusResult, eventsResult, membersResult] =
+        const [responsesResult, menusResult, eventsResult, membersResult, assignmentsResult] =
           await Promise.all([
             supabase
               .from('meal_responses')
@@ -368,6 +381,13 @@ export default function PlanningScreen() {
               .from('family_members')
               .select('id, name, birth_date')
               .eq('family_id', currentMember.familyId),
+
+            supabase
+              .from('meal_assignments')
+              .select('id, meal_date, meal_id, member_id, status')
+              .eq('family_id', currentMember.familyId)
+              .gte('meal_date', WEEK_KEY)
+              .lte('meal_date', week.endKey),
           ]);
 
         if (menusResult.error) throw menusResult.error;
@@ -437,6 +457,20 @@ export default function PlanningScreen() {
         }
         if (!membersResult.error) {
           setMemberBirthdays((membersResult.data || []) as BirthdayRow[]);
+        }
+        if (!assignmentsResult.error) {
+          const loaded: Record<string, AssignmentRow> = {};
+          for (const row of (assignmentsResult.data || []) as AssignmentRow[]) {
+            const dayIndex = Math.round(
+              (Date.parse(`${row.meal_date}T00:00:00Z`) -
+                Date.parse(`${WEEK_KEY}T00:00:00Z`)) /
+                86_400_000
+            );
+            if (dayIndex >= 0 && dayIndex < days.length) {
+              loaded[`${dayIndex}-${row.meal_id}`] = row;
+            }
+          }
+          setAssignments(loaded);
         }
 
       } catch (error) {
@@ -713,6 +747,127 @@ export default function PlanningScreen() {
       setFeedback({
         type: 'error',
         message: 'Impossible d’appliquer la semaine type. Vérifie ta connexion, puis réessaie.',
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  const ASSIGNMENT_NEXT: Record<AssignmentStatus, AssignmentStatus> = {
+    pending: 'done',
+    done: 'skipped',
+    skipped: 'pending',
+  };
+
+  async function saveAssignment(
+    dayIndex: number,
+    mealId: string,
+    memberId: string,
+    status: AssignmentStatus
+  ) {
+    if (!admin && !currentMember?.id) return;
+    if (!currentMember?.familyId || !currentMember.id) return;
+
+    const slotKey = `${dayIndex}-${mealId}`;
+    const existing = assignments[slotKey];
+    const isMine = existing?.member_id === currentMember.id;
+
+    // Un membre non admin ne peut que faire avancer sa propre tâche.
+    if (!admin && !(existing && isMine)) return;
+    // Seul l'admin (ou le membre concerné pour le statut) peut changer
+    // l'attribution elle-même.
+    if (!admin && existing && existing.member_id !== memberId) return;
+
+    setSavingKey(`assign-${slotKey}`);
+    setFeedback(null);
+
+    try {
+      if (existing) {
+        const { error } = await supabase
+          .from('meal_assignments')
+          .update({
+            member_id: memberId,
+            status,
+            assigned_by: currentMember.id,
+          })
+          .eq('id', existing.id);
+        if (error) throw error;
+        setAssignments(previous => ({
+          ...previous,
+          [slotKey]: { ...existing, member_id: memberId, status },
+        }));
+      } else {
+        const { data, error } = await supabase
+          .from('meal_assignments')
+          .insert({
+            family_id: currentMember.familyId,
+            meal_date: addDaysToKey(WEEK_KEY, dayIndex),
+            meal_id: mealId,
+            member_id: memberId,
+            status,
+            assigned_by: currentMember.id,
+          })
+          .select('id, meal_date, meal_id, member_id, status')
+          .single();
+        if (error) throw error;
+        if (data) {
+          setAssignments(previous => ({
+            ...previous,
+            [slotKey]: data as AssignmentRow,
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('Enregistrement de la tâche impossible', error);
+      setFeedback({
+        type: 'error',
+        message: 'Impossible d’enregistrer la répartition. Réessaie.',
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  function handleAssignmentTap(dayIndex: number, mealId: string, memberId: string) {
+    const slotKey = `${dayIndex}-${mealId}`;
+    const existing = assignments[slotKey];
+    if (!existing) {
+      void saveAssignment(dayIndex, mealId, memberId, 'pending');
+      return;
+    }
+    if (existing.member_id === memberId) {
+      void saveAssignment(
+        dayIndex,
+        mealId,
+        memberId,
+        ASSIGNMENT_NEXT[existing.status] || 'pending'
+      );
+      return;
+    }
+    void saveAssignment(dayIndex, mealId, memberId, 'pending');
+  }
+
+  async function removeAssignment(dayIndex: number, mealId: string) {
+    const slotKey = `${dayIndex}-${mealId}`;
+    const existing = assignments[slotKey];
+    if (!existing || !currentMember?.familyId) return;
+    setSavingKey(`assign-${slotKey}`);
+    try {
+      const { error } = await supabase
+        .from('meal_assignments')
+        .delete()
+        .eq('id', existing.id)
+        .eq('family_id', currentMember.familyId);
+      if (error) throw error;
+      setAssignments(previous => {
+        const next = { ...previous };
+        delete next[slotKey];
+        return next;
+      });
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Impossible de retirer la tâche. Réessaie.',
       });
     } finally {
       setSavingKey(null);
@@ -1229,6 +1384,116 @@ export default function PlanningScreen() {
         </View>
       ) : null}
 
+      {memberBirthdays.length > 0 ? (
+        <View style={styles.assignCard}>
+          <Pressable
+            style={styles.assignHeader}
+            onPress={() => setAssignOpen(previous => !previous)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: assignOpen }}
+          >
+            <Text style={styles.assignTitle}>🍳 Qui cuisine ?</Text>
+            <Text style={styles.assignChevron}>{assignOpen ? '▾' : '▸'}</Text>
+          </Pressable>
+          {assignOpen ? (
+            <>
+              <Text style={styles.assignHint}>
+                Touche un prénom pour attribuer le repas — l’administrateur
+                peut tout changer, chacun peut cocher sa tâche faite.
+              </Text>
+              {days.map((day, dayIndex) =>
+                meals
+                  .filter(meal =>
+                    getSurveyMealsForDay(dayIndex).some(
+                      slot => slot.id === meal.id
+                    )
+                  )
+                  .map(meal => {
+                    const slotKey = `${dayIndex}-${meal.id}`;
+                    const assignment = assignments[slotKey];
+                    return (
+                      <View key={slotKey} style={styles.assignRow}>
+                        <Text style={styles.assignSlot}>
+                          {day} · {meal.label}
+                        </Text>
+                        <View style={styles.assignChips}>
+                          {memberBirthdays.map(member => {
+                            const firstName = member.name.split(' ')[0];
+                            const selected =
+                              assignment?.member_id === member.id;
+                            const status = selected
+                              ? assignment.status
+                              : null;
+                            const canInteract =
+                              !readOnly &&
+                              savingKey !== `assign-${slotKey}` &&
+                              (admin ||
+                                (assignment !== undefined &&
+                                  assignment.member_id ===
+                                    currentMember?.id));
+                            const chipStyle = selected
+                              ? status === 'done'
+                                ? styles.assignChipDone
+                                : status === 'skipped'
+                                  ? styles.assignChipSkipped
+                                  : styles.assignChipPending
+                              : styles.assignChip;
+                            const chipTextStyle = selected
+                              ? status === 'done'
+                                ? styles.assignChipTextDone
+                                : status === 'skipped'
+                                  ? styles.assignChipTextSkipped
+                                  : styles.assignChipTextPending
+                              : styles.assignChipText;
+                            if (!canInteract) {
+                              return (
+                                <Text
+                                  key={member.id}
+                                  style={[styles.assignChipIdle, chipStyle, chipTextStyle]}
+                                >
+                                  {firstName}
+                                </Text>
+                              );
+                            }
+                            return (
+                              <Pressable
+                                key={member.id}
+                                style={[styles.assignChipIdle, chipStyle]}
+                                disabled={savingKey === `assign-${slotKey}`}
+                                onPress={() =>
+                                  handleAssignmentTap(
+                                    dayIndex,
+                                    meal.id,
+                                    member.id
+                                  )
+                                }
+                                accessibilityLabel={`${firstName} pour ${day} ${meal.label}`}
+                              >
+                                <Text style={chipTextStyle}>{firstName}</Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                        {admin && assignment ? (
+                          <Pressable
+                            accessibilityLabel="Retirer cette attribution"
+                            disabled={savingKey === `assign-${slotKey}`}
+                            onPress={() =>
+                              void removeAssignment(dayIndex, meal.id)
+                            }
+                          >
+                            <Text style={styles.assignRemove}>✕</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    );
+                  })
+              )}
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
       {admin && !surveyClosed && !hasAnyMenu ? (
         <View style={styles.templateCard}>
           <Text style={styles.templateTitle}>🧺 Pas encore de menus ?</Text>
@@ -1690,6 +1955,63 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   ideaChipText: { fontSize: 13, fontWeight: '600', color: '#1E40AF' },
+  assignCard: {
+    backgroundColor: '#F5F3FF',
+    borderColor: '#DDD6FE',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    gap: 8,
+  },
+  assignHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  assignTitle: { fontSize: 15, fontWeight: '800', color: '#4C1D95' },
+  assignChevron: { fontSize: 14, color: '#6D28D9' },
+  assignHint: { fontSize: 12, color: '#5B21B6' },
+  assignRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#EDE9FE',
+  },
+  assignSlot: {
+    width: 92,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4C1D95',
+    paddingTop: 4,
+  },
+  assignChips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  assignChipIdle: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  assignChip: { borderColor: '#C4B5FD', backgroundColor: '#FFFFFF' },
+  assignChipPending: {
+    borderColor: '#A16207',
+    backgroundColor: '#FEF3C7',
+  },
+  assignChipDone: {
+    borderColor: '#166534',
+    backgroundColor: '#166534',
+  },
+  assignChipSkipped: {
+    borderColor: '#A8A29E',
+    backgroundColor: '#F5F5F4',
+  },
+  assignChipText: { fontSize: 12, fontWeight: '700', color: '#6D28D9' },
+  assignChipTextPending: { color: '#78350F' },
+  assignChipTextDone: { color: '#FFFFFF' },
+  assignChipTextSkipped: { color: '#A8A29E', textDecorationLine: 'line-through' },
+  assignRemove: { fontSize: 13, color: '#9B453E', fontWeight: '800', paddingTop: 4 },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
