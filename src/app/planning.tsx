@@ -192,7 +192,7 @@ function formatThursdayDate(startKey: string): string {
 
 // case simple repas : present, absent, invites
 export default function PlanningScreen() {
-  const { currentMember } = useCurrentMember();
+  const { currentMember, authUserId } = useCurrentMember();
 
   const [selectedWeek, setSelectedWeek] = useState<Date>(() => new Date());
   const [now, setNow] = useState<Date>(() => new Date());
@@ -809,8 +809,9 @@ export default function PlanningScreen() {
     memberId: string,
     status: AssignmentStatus
   ) {
-    if (!admin && !currentMember?.id) return;
-    if (!currentMember?.familyId || !currentMember.id) return;
+    // assigned_by référence auth.users : on envoie l'id du compte,
+    // pas l'id du membre familial.
+    if (!authUserId || !currentMember?.familyId || !currentMember.id) return;
 
     const slotKey = `${dayIndex}-${mealId}`;
     const existing = assignments[slotKey];
@@ -832,7 +833,7 @@ export default function PlanningScreen() {
           .update({
             member_id: memberId,
             status,
-            assigned_by: currentMember.id,
+            assigned_by: authUserId,
           })
           .eq('id', existing.id);
         if (error) throw error;
@@ -849,7 +850,7 @@ export default function PlanningScreen() {
             meal_id: mealId,
             member_id: memberId,
             status,
-            assigned_by: currentMember.id,
+            assigned_by: authUserId,
           })
           .select('id, meal_date, meal_id, member_id, status')
           .single();
