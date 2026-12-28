@@ -76,6 +76,14 @@ export default function AideScreen() {
             demande, c’est aussi la bonne adresse.
           </Text>
         </View>
+        <Pressable
+          style={styles.legalLink}
+          onPress={() => router.push('/legal' as never)}
+        >
+          <Text style={styles.legalLinkText}>
+            🔒 Confidentialité & mentions légales
+          </Text>
+        </Pressable>
         <Pressable style={styles.button} onPress={() => router.replace('/')}>
           <Text style={styles.buttonText}>Retour à l’accueil</Text>
         </Pressable>
@@ -95,6 +103,8 @@ const styles = StyleSheet.create({
   contactCard: { backgroundColor: '#57534E', borderRadius: 16, padding: 18, marginBottom: 16 },
   contactTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginBottom: 6 },
   contactBody: { color: '#FFFFFF', fontSize: 15, lineHeight: 22 },
+  legalLink: { alignSelf: 'center', marginBottom: 14, padding: 8 },
+  legalLinkText: { color: '#78847B', fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
   button: { backgroundColor: '#E8E4DE', borderRadius: 13, padding: 16, alignItems: 'center', marginBottom: 24 },
   buttonText: { color: '#57534E', fontSize: 16, fontWeight: '700' },
 });
