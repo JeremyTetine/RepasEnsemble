@@ -92,6 +92,12 @@ type WeekEventRow = {
   title: string;
 };
 
+type DietaryAlert = {
+  term: string;
+  kind: 'allergie' | 'aliment évité' | 'restriction';
+  member: string;
+};
+
 type AssignmentStatus = 'pending' | 'done' | 'skipped';
 
 type AssignmentRow = {
@@ -201,6 +207,7 @@ export default function PlanningScreen() {
   const [memberBirthdays, setMemberBirthdays] = useState<BirthdayRow[]>([]);
   const [assignments, setAssignments] = useState<Record<string, AssignmentRow>>({});
   const [assignOpen, setAssignOpen] = useState(false);
+  const [dietaryAlerts, setDietaryAlerts] = useState<DietaryAlert[]>([]);
   const [mealWishesAvailable, setMealWishesAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -356,7 +363,7 @@ export default function PlanningScreen() {
       setLoadError(null);
 
       try {
-        const [responsesResult, menusResult, eventsResult, membersResult, assignmentsResult] =
+        const [responsesResult, menusResult, eventsResult, membersResult, assignmentsResult, dietaryResult] =
           await Promise.all([
             supabase
               .from('meal_responses')
@@ -388,6 +395,11 @@ export default function PlanningScreen() {
               .eq('family_id', currentMember.familyId)
               .gte('meal_date', WEEK_KEY)
               .lte('meal_date', week.endKey),
+
+            supabase
+              .from('food_preferences')
+              .select('member_id, allergies, dislikes, restrictions')
+              .eq('family_id', currentMember.familyId),
           ]);
 
         if (menusResult.error) throw menusResult.error;
@@ -471,6 +483,37 @@ export default function PlanningScreen() {
             }
           }
           setAssignments(loaded);
+        }
+        if (!dietaryResult.error) {
+          const nameById = new Map(
+            ((membersResult.data || []) as { id: string; name: string }[]).map(
+              member => [member.id, member.name]
+            )
+          );
+          const alerts: DietaryAlert[] = [];
+          const seen = new Set<string>();
+          const pushTerms = (
+            terms: unknown,
+            kind: DietaryAlert['kind'],
+            memberId: string
+          ) => {
+            if (!Array.isArray(terms)) return;
+            const member = nameById.get(memberId) || 'Un membre';
+            for (const raw of terms) {
+              const term = String(raw).trim().toLowerCase();
+              if (!term) continue;
+              const dedupe = `${kind}:${term}`;
+              if (seen.has(dedupe)) continue;
+              seen.add(dedupe);
+              alerts.push({ term, kind, member });
+            }
+          };
+          for (const row of dietaryResult.data || []) {
+            pushTerms(row.allergies, 'allergie', row.member_id);
+            pushTerms(row.dislikes, 'aliment évité', row.member_id);
+            pushTerms(row.restrictions, 'restriction', row.member_id);
+          }
+          setDietaryAlerts(alerts);
         }
 
       } catch (error) {
@@ -872,6 +915,24 @@ export default function PlanningScreen() {
     } finally {
       setSavingKey(null);
     }
+  }
+
+  // Termes des préférences alimentaires de la famille présents dans
+  // un nom de plat (limites de mots, insensible à la casse).
+  function dishWarnings(dish: string): string[] {
+    const text = dish.toLowerCase();
+    const hits = new Set<string>();
+    for (const alert of dietaryAlerts) {
+      const escaped = alert.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = new RegExp(
+        `(^|[^a-zàâäéèêëïîôùûüç])${escaped}([^a-zàâäéèêëïîôùûüç]|$)`,
+        'i'
+      );
+      if (pattern.test(text)) {
+        hits.add(`${alert.kind} « ${alert.term} » (${alert.member})`);
+      }
+    }
+    return [...hits];
   }
 
   async function saveResponse(
@@ -1631,6 +1692,9 @@ export default function PlanningScreen() {
 
                 const summary = buildMealSummary(dayIndex, meal.id);
                 const hasSavedResponse = Boolean(responses[responseKey]);
+                const warnings = admin
+                  ? dishWarnings(menus[key] || '')
+                  : [];
 
                 return (
                   <FlashableView
@@ -1714,6 +1778,11 @@ export default function PlanningScreen() {
                         }
                         accessibilityLabel={`Plat pour ${day} — ${meal.label}`}
                       />
+                    ) : null}
+                    {warnings.length > 0 ? (
+                      <Text style={styles.dishWarning}>
+                        ⚠️ {warnings.join(' · ')}
+                      </Text>
                     ) : null}
 
                     <View style={styles.mealExtras}>
@@ -1913,6 +1982,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   dishInputLocked: { backgroundColor: '#F5F5F4' },
+  dishWarning: { fontSize: 12, color: '#B45309', marginBottom: 8 },
   printButton: {
     alignSelf: 'flex-start',
     backgroundColor: '#FFFFFF',
