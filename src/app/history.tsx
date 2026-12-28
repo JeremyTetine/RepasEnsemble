@@ -62,7 +62,6 @@ type MealNote = {
 export default function HistoryScreen() {
   const { currentMember, authUserId } = useCurrentMember();
   const familyId = currentMember?.familyId;
-  const admin = currentMember?.role === 'admin';
   const readOnly = isReadOnlyMember(currentMember);
   const [weeks, setWeeks] = useState<HistoryWeek[]>([]);
   const [upcoming, setUpcoming] = useState<UpcomingWeek[]>([]);
@@ -308,31 +307,6 @@ export default function HistoryScreen() {
     }
   }
 
-  async function remakeDish(weekStart: string, dayIndex: number, mealId: string, dish: string) {
-    if (!familyId || !admin) return;
-    const slotKey = `${weekStart}-${dayIndex}-${mealId}`;
-    setBusyKey(`remake-${slotKey}`);
-    setNotice(null);
-    try {
-      const { error } = await supabase.from('weekly_menus').upsert(
-        {
-          family_id: familyId,
-          week_start: currentWeekStart,
-          day_index: dayIndex,
-          meal_id: mealId,
-          dish,
-        },
-        { onConflict: 'family_id,week_start,day_index,meal_id' }
-      );
-      if (error) throw error;
-      setNotice(`« ${dish} » reporté dans la semaine en cours.`);
-    } catch {
-      setNotice('Impossible de reporter le plat. Réessaie.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
   function renderMealExtras(
     mealDate: string,
     mealId: string,
@@ -374,17 +348,6 @@ export default function HistoryScreen() {
               {note?.notes ? '💬' : '✏️'}
             </Text>
           </Pressable>
-          {admin && dish?.trim() ? (
-            <Pressable
-              accessibilityLabel={`Refaire ${dish}`}
-              disabled={busyKey === `remake-${weekStart}-${dayIndex}-${mealId}`}
-              onPress={() =>
-                void remakeDish(weekStart, dayIndex, mealId, dish.trim())
-              }
-            >
-              <Text style={styles.remakeText}>↻ Refaire</Text>
-            </Pressable>
-          ) : null}
         </View>
         {noteOpen ? (
           <TextInput

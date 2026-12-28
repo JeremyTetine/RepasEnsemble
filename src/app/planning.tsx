@@ -34,11 +34,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   ActivityIndicator,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   StyleProp,
   Text,
@@ -47,19 +45,9 @@ import {
   ViewStyle,
 } from 'react-native';
 import {
-  WEEK_TEMPLATES,
-  type WeekTemplate,
-} from '@/lib/week-templates';
-import {
   buildWeekPrintHtml,
   type WeekPrintRow,
 } from '@/lib/week-print';
-import {
-  buildSmsMenuUrl,
-  buildWeeklyMenuMessage,
-  buildWhatsAppMenuUrl,
-  WeeklyMenuEntry,
-} from '@/lib/weekly-menu-share';
 
 type Status = 'present' | 'absent' | 'uncertain';
 
@@ -91,22 +79,6 @@ type WeeklyMenuRow = {
 type WeekEventRow = {
   event_date: string;
   title: string;
-};
-
-type DietaryAlert = {
-  term: string;
-  kind: 'allergie' | 'aliment évité' | 'restriction';
-  member: string;
-};
-
-type AssignmentStatus = 'pending' | 'done' | 'skipped';
-
-type AssignmentRow = {
-  id: string;
-  meal_date: string;
-  meal_id: string;
-  member_id: string;
-  status: AssignmentStatus;
 };
 
 type BirthdayRow = {
@@ -192,7 +164,7 @@ function formatThursdayDate(startKey: string): string {
 
 // case simple repas : present, absent, invites
 export default function PlanningScreen() {
-  const { currentMember, authUserId } = useCurrentMember();
+  const { currentMember } = useCurrentMember();
 
   const [selectedWeek, setSelectedWeek] = useState<Date>(() => new Date());
   const [now, setNow] = useState<Date>(() => new Date());
@@ -206,9 +178,6 @@ export default function PlanningScreen() {
   const [menus, setMenus] = useState<Record<string, string>>({});
   const [weekEvents, setWeekEvents] = useState<WeekEventRow[]>([]);
   const [memberBirthdays, setMemberBirthdays] = useState<BirthdayRow[]>([]);
-  const [assignments, setAssignments] = useState<Record<string, AssignmentRow>>({});
-  const [assignOpen, setAssignOpen] = useState(false);
-  const [dietaryAlerts, setDietaryAlerts] = useState<DietaryAlert[]>([]);
   const [mealWishesAvailable, setMealWishesAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -234,8 +203,6 @@ export default function PlanningScreen() {
   })();
 
   const dirtyResponseKeys = useRef<Set<string>>(new Set());
-  const dirtyMenuKeys = useRef<Set<string>>(new Set());
-  const serverMenus = useRef<Record<string, string>>({});
 
   const admin = currentMember?.role === 'admin';
   const readOnly = isReadOnlyMember(currentMember);
@@ -353,7 +320,6 @@ export default function PlanningScreen() {
       if (!currentMember?.familyId) {
         setResponses({});
         setMenus({});
-        setAssignments({});
         setWeekEvents([]);
         setMemberBirthdays([]);
         setLoading(false);
@@ -364,7 +330,7 @@ export default function PlanningScreen() {
       setLoadError(null);
 
       try {
-        const [responsesResult, menusResult, eventsResult, membersResult, assignmentsResult, dietaryResult] =
+        const [responsesResult, menusResult, eventsResult, membersResult] =
           await Promise.all([
             supabase
               .from('meal_responses')
@@ -388,18 +354,6 @@ export default function PlanningScreen() {
             supabase
               .from('family_members')
               .select('id, name, birth_date')
-              .eq('family_id', currentMember.familyId),
-
-            supabase
-              .from('meal_assignments')
-              .select('id, meal_date, meal_id, member_id, status')
-              .eq('family_id', currentMember.familyId)
-              .gte('meal_date', WEEK_KEY)
-              .lte('meal_date', week.endKey),
-
-            supabase
-              .from('food_preferences')
-              .select('member_id, allergies, dislikes, restrictions')
               .eq('family_id', currentMember.familyId),
           ]);
 
@@ -455,66 +409,13 @@ export default function PlanningScreen() {
           loadedMenus[`${row.day_index}-${row.meal_id}`] = row.dish || '';
         }
 
-        serverMenus.current = { ...loadedMenus };
-
-        setMenus(previous => {
-          const merged = { ...loadedMenus };
-          for (const key of dirtyMenuKeys.current) {
-            if (previous[key] !== undefined) merged[key] = previous[key];
-          }
-          return merged;
-        });
+        setMenus(loadedMenus);
 
         if (!eventsResult.error) {
           setWeekEvents((eventsResult.data || []) as WeekEventRow[]);
         }
         if (!membersResult.error) {
           setMemberBirthdays((membersResult.data || []) as BirthdayRow[]);
-        }
-        if (!assignmentsResult.error) {
-          const loaded: Record<string, AssignmentRow> = {};
-          for (const row of (assignmentsResult.data || []) as AssignmentRow[]) {
-            const dayIndex = Math.round(
-              (Date.parse(`${row.meal_date}T00:00:00Z`) -
-                Date.parse(`${WEEK_KEY}T00:00:00Z`)) /
-                86_400_000
-            );
-            if (dayIndex >= 0 && dayIndex < days.length) {
-              loaded[`${dayIndex}-${row.meal_id}`] = row;
-            }
-          }
-          setAssignments(loaded);
-        }
-        if (!dietaryResult.error) {
-          const nameById = new Map(
-            ((membersResult.data || []) as { id: string; name: string }[]).map(
-              member => [member.id, member.name]
-            )
-          );
-          const alerts: DietaryAlert[] = [];
-          const seen = new Set<string>();
-          const pushTerms = (
-            terms: unknown,
-            kind: DietaryAlert['kind'],
-            memberId: string
-          ) => {
-            if (!Array.isArray(terms)) return;
-            const member = nameById.get(memberId) || 'Un membre';
-            for (const raw of terms) {
-              const term = String(raw).trim().toLowerCase();
-              if (!term) continue;
-              const dedupe = `${kind}:${term}`;
-              if (seen.has(dedupe)) continue;
-              seen.add(dedupe);
-              alerts.push({ term, kind, member });
-            }
-          };
-          for (const row of dietaryResult.data || []) {
-            pushTerms(row.allergies, 'allergie', row.member_id);
-            pushTerms(row.dislikes, 'aliment évité', row.member_id);
-            pushTerms(row.restrictions, 'restriction', row.member_id);
-          }
-          setDietaryAlerts(alerts);
         }
 
       } catch (error) {
@@ -562,380 +463,6 @@ export default function PlanningScreen() {
       void supabase.removeChannel(menuChannel);
     };
   }, [WEEK_KEY, week.endKey, currentMember?.familyId, admin, reloadKey]);
-
-  const menuShareEntries = useMemo<WeeklyMenuEntry[]>(() => {
-    const entries: WeeklyMenuEntry[] = [];
-    for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
-      for (const meal of meals) {
-        const dish = (menus[`${dayIndex}-${meal.id}`] || '').trim();
-        if (!dish) continue;
-        entries.push({
-          dayLabel: days[dayIndex],
-          dateLabel: formatDayDate(week.startKey, dayIndex),
-          mealLabel: meal.label,
-          emoji: meal.emoji,
-          dish,
-        });
-      }
-    }
-    return entries;
-  }, [menus, week.startKey]);
-
-  const menuShareMessage = useMemo(
-    () =>
-      buildWeeklyMenuMessage(
-        menuShareEntries,
-        `du ${formatDateKey(week.startKey)} au ${formatDateKey(week.endKey)}`
-      ),
-    [menuShareEntries, week.startKey, week.endKey]
-  );
-
-  async function shareWeeklyMenu() {
-    if (!menuShareMessage) return;
-    try {
-      if (Platform.OS === 'web') {
-        const nav = navigator as Navigator & {
-          share?: (data: { text: string }) => Promise<void>;
-          clipboard?: { writeText?: (text: string) => Promise<void> };
-        };
-        if (nav.share) {
-          try {
-            await nav.share({ text: menuShareMessage });
-            return;
-          } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') return;
-          }
-        }
-        if (nav.clipboard?.writeText) {
-          await nav.clipboard.writeText(menuShareMessage);
-          setFeedback({
-            type: 'success',
-            message: 'Menu copié. Colle-le dans WhatsApp ou SMS pour l’envoyer.',
-          });
-          return;
-        }
-        setFeedback({
-          type: 'info',
-          message: 'Le partage n’est pas disponible ici. Utilise WhatsApp ou SMS.',
-        });
-        return;
-      }
-
-      await Share.share({ message: menuShareMessage });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : '';
-      setFeedback({
-        type: 'error',
-        message: detail
-          ? `Partage impossible : ${detail}`
-          : 'Partage impossible. Réessaie dans un instant.',
-      });
-    }
-  }
-
-  function openMenuChannel(channel: 'whatsapp' | 'sms') {
-    if (!menuShareMessage) return;
-    const target =
-      channel === 'whatsapp'
-        ? buildWhatsAppMenuUrl(menuShareMessage)
-        : buildSmsMenuUrl(menuShareMessage);
-
-    try {
-      if (Platform.OS === 'web') {
-        window.open(
-          target,
-          channel === 'whatsapp' ? '_blank' : '_self',
-          'noopener'
-        );
-        return;
-      }
-      void Linking.openURL(target).catch(error => {
-        const detail = error instanceof Error ? error.message : '';
-        setFeedback({
-          type: 'error',
-          message: detail
-            ? `Impossible d’ouvrir ${
-                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
-              } : ${detail}`
-            : `Impossible d’ouvrir ${
-                channel === 'whatsapp' ? 'WhatsApp' : 'Messages'
-              }.`,
-        });
-      });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : '';
-      setFeedback({
-        type: 'error',
-        message: detail
-          ? `Impossible d’ouvrir le lien : ${detail}`
-          : 'Impossible d’ouvrir le lien.',
-      });
-    }
-  }
-
-  function updateMenuDraft(dayIndex: number, mealId: string, dish: string) {
-    if (!admin || isSurveyPeriodClosed(WEEK_KEY, new Date())) return;
-    const key = `${dayIndex}-${mealId}`;
-    dirtyMenuKeys.current.add(key);
-    setMenus(previous => ({ ...previous, [key]: dish }));
-  }
-
-  async function saveMenu(
-    dayIndex: number,
-    mealId: string,
-    dishOverride?: string
-  ) {
-    if (!admin || !currentMember?.familyId) return;
-    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      setFeedback({
-        type: 'info',
-        message: `Menus clôturés : les plats ne sont plus modifiables depuis ${SURVEY_CLOSE_LABEL}.`,
-      });
-      return;
-    }
-
-    const key = `${dayIndex}-${mealId}`;
-    const dish = (dishOverride ?? menus[key] ?? '').trim();
-    const serverDish = (serverMenus.current[key] || '').trim();
-    if (dish === serverDish) {
-      dirtyMenuKeys.current.delete(key);
-      return;
-    }
-
-    setSavingKey(`menu-${key}`);
-    setFeedback(null);
-
-    try {
-      const { error } = await supabase
-        .from('weekly_menus')
-        .upsert(
-          {
-            family_id: currentMember.familyId,
-            week_start: WEEK_KEY,
-            day_index: dayIndex,
-            meal_id: mealId,
-            dish,
-          },
-          { onConflict: 'family_id,week_start,day_index,meal_id' }
-        );
-
-      if (error) throw error;
-
-      dirtyMenuKeys.current.delete(key);
-      serverMenus.current[key] = dish;
-      setMenus(previous => ({ ...previous, [key]: dish }));
-      if (!dishOverride) {
-        setFeedback({
-          type: 'success',
-          message: 'Le plat du repas a été enregistré.',
-        });
-      }
-    } catch (error) {
-      console.error('Enregistrement du menu impossible', error);
-      setFeedback({
-        type: 'error',
-        message: 'Impossible d’enregistrer le plat. Vérifie ta connexion, puis réessaie.',
-      });
-    } finally {
-      setSavingKey(null);
-    }
-  }
-
-  async function applyWeekTemplate(template: WeekTemplate) {
-    if (!admin || !currentMember?.familyId) return;
-    if (isSurveyPeriodClosed(WEEK_KEY, new Date())) {
-      setFeedback({
-        type: 'info',
-        message: `Menus clôturés : les plats ne sont plus modifiables depuis ${SURVEY_CLOSE_LABEL}.`,
-      });
-      return;
-    }
-
-    setSavingKey('week-template');
-    setFeedback(null);
-
-    try {
-      const rows = Object.entries(template.dishes).map(([key, dish]) => {
-        const [dayPart, mealPart] = key.split('-');
-        return {
-          family_id: currentMember.familyId,
-          week_start: WEEK_KEY,
-          day_index: Number(dayPart),
-          meal_id: mealPart,
-          dish,
-        };
-      });
-
-      const { error } = await supabase
-        .from('weekly_menus')
-        .upsert(rows, {
-          onConflict: 'family_id,week_start,day_index,meal_id',
-        });
-
-      if (error) throw error;
-
-      dirtyMenuKeys.current.clear();
-      const applied: Record<string, string> = {};
-      for (const row of rows) {
-        const key = `${row.day_index}-${row.meal_id}`;
-        applied[key] = row.dish;
-        serverMenus.current[key] = row.dish;
-      }
-      setMenus(previous => ({ ...previous, ...applied }));
-      setFeedback({
-        type: 'success',
-        message: `Semaine « ${template.label} » appliquée. Tu peux modifier chaque plat.`,
-      });
-    } catch (error) {
-      console.error('Application de la semaine type impossible', error);
-      setFeedback({
-        type: 'error',
-        message: 'Impossible d’appliquer la semaine type. Vérifie ta connexion, puis réessaie.',
-      });
-    } finally {
-      setSavingKey(null);
-    }
-  }
-
-  const ASSIGNMENT_NEXT: Record<AssignmentStatus, AssignmentStatus> = {
-    pending: 'done',
-    done: 'skipped',
-    skipped: 'pending',
-  };
-
-  async function saveAssignment(
-    dayIndex: number,
-    mealId: string,
-    memberId: string,
-    status: AssignmentStatus
-  ) {
-    // assigned_by référence auth.users : on envoie l'id du compte,
-    // pas l'id du membre familial.
-    if (!authUserId || !currentMember?.familyId || !currentMember.id) return;
-
-    const slotKey = `${dayIndex}-${mealId}`;
-    const existing = assignments[slotKey];
-    const isMine = existing?.member_id === currentMember.id;
-
-    // Un membre non admin ne peut que faire avancer sa propre tâche.
-    if (!admin && !(existing && isMine)) return;
-    // Seul l'admin (ou le membre concerné pour le statut) peut changer
-    // l'attribution elle-même.
-    if (!admin && existing && existing.member_id !== memberId) return;
-
-    setSavingKey(`assign-${slotKey}`);
-    setFeedback(null);
-
-    try {
-      if (existing) {
-        const { error } = await supabase
-          .from('meal_assignments')
-          .update({
-            member_id: memberId,
-            status,
-            assigned_by: authUserId,
-          })
-          .eq('id', existing.id);
-        if (error) throw error;
-        setAssignments(previous => ({
-          ...previous,
-          [slotKey]: { ...existing, member_id: memberId, status },
-        }));
-      } else {
-        const { data, error } = await supabase
-          .from('meal_assignments')
-          .insert({
-            family_id: currentMember.familyId,
-            meal_date: addDaysToKey(WEEK_KEY, dayIndex),
-            meal_id: mealId,
-            member_id: memberId,
-            status,
-            assigned_by: authUserId,
-          })
-          .select('id, meal_date, meal_id, member_id, status')
-          .single();
-        if (error) throw error;
-        if (data) {
-          setAssignments(previous => ({
-            ...previous,
-            [slotKey]: data as AssignmentRow,
-          }));
-        }
-      }
-    } catch (error) {
-      console.error('Enregistrement de la tâche impossible', error);
-      setFeedback({
-        type: 'error',
-        message: 'Impossible d’enregistrer la répartition. Réessaie.',
-      });
-    } finally {
-      setSavingKey(null);
-    }
-  }
-
-  function handleAssignmentTap(dayIndex: number, mealId: string, memberId: string) {
-    const slotKey = `${dayIndex}-${mealId}`;
-    const existing = assignments[slotKey];
-    if (!existing) {
-      void saveAssignment(dayIndex, mealId, memberId, 'pending');
-      return;
-    }
-    if (existing.member_id === memberId) {
-      void saveAssignment(
-        dayIndex,
-        mealId,
-        memberId,
-        ASSIGNMENT_NEXT[existing.status] || 'pending'
-      );
-      return;
-    }
-    void saveAssignment(dayIndex, mealId, memberId, 'pending');
-  }
-
-  async function removeAssignment(dayIndex: number, mealId: string) {
-    const slotKey = `${dayIndex}-${mealId}`;
-    const existing = assignments[slotKey];
-    if (!existing || !currentMember?.familyId) return;
-    setSavingKey(`assign-${slotKey}`);
-    try {
-      const { error } = await supabase
-        .from('meal_assignments')
-        .delete()
-        .eq('id', existing.id)
-        .eq('family_id', currentMember.familyId);
-      if (error) throw error;
-      setAssignments(previous => {
-        const next = { ...previous };
-        delete next[slotKey];
-        return next;
-      });
-    } catch {
-      setFeedback({
-        type: 'error',
-        message: 'Impossible de retirer la tâche. Réessaie.',
-      });
-    } finally {
-      setSavingKey(null);
-    }
-  }
-
-  // Termes des préférences alimentaires de la famille présents dans
-  // un nom de plat (limites de mots, insensible à la casse).
-  function dishWarnings(dish: string): string[] {
-    const text = dish.toLowerCase();
-    const hits = new Set<string>();
-    for (const alert of dietaryAlerts) {
-      const escaped = alert.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const pattern = new RegExp(
-        `(^|[^a-zàâäéèêëïîôùûüç])${escaped}([^a-zàâäéèêëïîôùûüç]|$)`,
-        'i'
-      );
-      if (pattern.test(text)) {
-        hits.add(`${alert.kind} « ${alert.term} » (${alert.member})`);
-      }
-    }
-    return [...hits];
-  }
 
   async function saveResponse(
     dayIndex: number,
@@ -1143,40 +670,6 @@ export default function PlanningScreen() {
     return { key, people, uncertain, absent };
   }
 
-  // Tableau « À faire pour démarrer » : calculé depuis les vraies
-  // données, il disparaît tout seul quand la famille est active.
-  const onboardingSteps = useMemo(() => {
-    if (!currentMember?.id) return [];
-    const myAnswered = Object.entries(responses).some(
-      ([key, value]) =>
-        key.endsWith(`-${currentMember.id}`) &&
-        (value.status === 'present' || value.status === 'absent')
-    );
-    const hasMenu = Object.values(menus).some(dish => dish.trim().length > 0);
-    return [
-      {
-        done: myAnswered,
-        label: 'Réponds au sondage de la semaine',
-        hint: 'dis qui mange, quand — en 1 tap par repas',
-      },
-      {
-        done: memberBirthdays.length > 1,
-        label: 'Invite un membre de ta famille',
-        hint: 'onglet Famille → Invitations, lien ou QR code',
-      },
-      {
-        done: hasMenu,
-        label: 'Choisis les menus de la semaine',
-        hint: 'un plat par jour, la liste de courses suit',
-      },
-    ];
-  }, [responses, menus, memberBirthdays.length, currentMember?.id]);
-  const onboardingDoneCount = onboardingSteps.filter(s => s.done).length;
-  const onboardingActive =
-    !readOnly && onboardingSteps.length > 0 && onboardingDoneCount < onboardingSteps.length;
-
-  const hasAnyMenu = Object.values(menus).some(dish => dish.trim().length > 0);
-
   const weekPrintRows = useMemo<WeekPrintRow[]>(() => {
     const rows: WeekPrintRow[] = [];
     for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
@@ -1196,31 +689,6 @@ export default function PlanningScreen() {
     return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menus, responses, WEEK_KEY]);
-
-  // « Que cuisiner ce soir ? » : idées de plats pas encore au menu
-  // cette semaine, puisées dans les semaines types.
-  const dinnerIdeas = useMemo(() => {
-    if (todayIndex < 0 || !admin || surveyClosed) return [];
-    const used = new Set(
-      Object.values(menus).map(dish => dish.trim().toLowerCase())
-    );
-    const pool = WEEK_TEMPLATES.flatMap(template =>
-      Object.entries(template.dishes)
-        .filter(([key]) => key.endsWith('-dinner'))
-        .map(([, dish]) => dish)
-    ).filter(dish => !used.has(dish.toLowerCase()));
-    if (pool.length === 0) return [];
-    const start = todayIndex % pool.length;
-    return Array.from({ length: Math.min(3, pool.length) }, (_, i) =>
-      pool[(start + i * 5) % pool.length]
-    );
-  }, [menus, todayIndex, admin, surveyClosed]);
-
-  function applyDinnerIdea(dish: string) {
-    if (todayIndex < 0) return;
-    updateMenuDraft(todayIndex, 'dinner', dish);
-    void saveMenu(todayIndex, 'dinner', dish);
-  }
 
   function printWeek() {
     if (Platform.OS !== 'web') return;
@@ -1316,70 +784,6 @@ export default function PlanningScreen() {
         Bonjour{currentMember?.name ? ` ${currentMember.name}` : ''} !
       </Text>
 
-      {todayIndex >= 0 ? (
-        <View style={styles.todayMenuCard}>
-          <Text style={styles.todayMenuTitle}>🍽️ Menu du jour</Text>
-          {SURVEY_MEALS.map(meal => {
-            const dish = (menus[`${todayIndex}-${meal.id}`] || '').trim();
-            return (
-              <Text key={meal.id} style={styles.todayMenuLine}>
-                {meal.label} : {dish || 'à définir'}
-              </Text>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {dinnerIdeas.length > 0 ? (
-        <View style={styles.ideaCard}>
-          <Text style={styles.ideaTitle}>💡 Que cuisiner ce soir ?</Text>
-          <Text style={styles.ideaHint}>
-            Idées pas encore au menu cette semaine — touche pour remplir le dîner d’aujourd’hui.
-          </Text>
-          <View style={styles.ideaRow}>
-            {dinnerIdeas.map(dish => (
-              <Pressable
-                key={dish}
-                style={styles.ideaChip}
-                onPress={() => applyDinnerIdea(dish)}
-                accessibilityLabel={`Choisir ${dish} pour le dîner d’aujourd’hui`}
-              >
-                <Text style={styles.ideaChipText}>{dish}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {menuShareMessage ? (
-        <View style={styles.menuShareCard}>
-          <Text style={styles.menuShareTitle}>📤 Partager le menu de la semaine</Text>
-          <Text style={styles.menuShareHint}>
-            Le menu prévu est envoyé par message, jour par jour.
-          </Text>
-          <View style={styles.menuShareButtons}>
-            <Pressable
-              style={[styles.menuShareButton, styles.menuShareButtonPrimary]}
-              onPress={() => openMenuChannel('whatsapp')}
-            >
-              <Text style={styles.menuShareButtonPrimaryText}>WhatsApp</Text>
-            </Pressable>
-            <Pressable
-              style={styles.menuShareButton}
-              onPress={() => openMenuChannel('sms')}
-            >
-              <Text style={styles.menuShareButtonText}>SMS</Text>
-            </Pressable>
-            <Pressable
-              style={styles.menuShareButton}
-              onPress={() => void shareWeeklyMenu()}
-            >
-              <Text style={styles.menuShareButtonText}>Partager…</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-
       {feedback ? (
         <Animated.View
           entering={FadeInDown.duration(250)}
@@ -1426,158 +830,6 @@ export default function PlanningScreen() {
           <Text style={styles.noticeText}>
             Consultation seule — ton accès est en lecture seule
           </Text>
-        </View>
-      ) : null}
-
-      {onboardingActive ? (
-        <View style={styles.onboardingCard}>
-          <Text style={styles.onboardingTitle}>
-            🚀 À faire pour démarrer ({onboardingDoneCount}/{onboardingSteps.length})
-          </Text>
-          {onboardingSteps.map(step => (
-            <View key={step.label} style={styles.onboardingRow}>
-              <Text style={styles.onboardingCheck}>{step.done ? '✅' : '⬜'}</Text>
-              <View style={styles.onboardingText}>
-                <Text style={[styles.onboardingLabel, step.done && styles.onboardingLabelDone]}>
-                  {step.label}
-                </Text>
-                <Text style={styles.onboardingHint}>{step.hint}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {memberBirthdays.length > 0 ? (
-        <View style={styles.assignCard}>
-          <Pressable
-            style={styles.assignHeader}
-            onPress={() => setAssignOpen(previous => !previous)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: assignOpen }}
-          >
-            <Text style={styles.assignTitle}>🍳 Qui cuisine ?</Text>
-            <Text style={styles.assignChevron}>{assignOpen ? '▾' : '▸'}</Text>
-          </Pressable>
-          {assignOpen ? (
-            <>
-              <Text style={styles.assignHint}>
-                Touche un prénom pour attribuer le repas — l’administrateur
-                peut tout changer, chacun peut cocher sa tâche faite.
-              </Text>
-              {days.map((day, dayIndex) =>
-                meals
-                  .filter(meal =>
-                    getSurveyMealsForDay(dayIndex).some(
-                      slot => slot.id === meal.id
-                    )
-                  )
-                  .map(meal => {
-                    const slotKey = `${dayIndex}-${meal.id}`;
-                    const assignment = assignments[slotKey];
-                    return (
-                      <View key={slotKey} style={styles.assignRow}>
-                        <Text style={styles.assignSlot}>
-                          {day} · {meal.label}
-                        </Text>
-                        <View style={styles.assignChips}>
-                          {memberBirthdays.map(member => {
-                            const firstName = member.name.split(' ')[0];
-                            const selected =
-                              assignment?.member_id === member.id;
-                            const status = selected
-                              ? assignment.status
-                              : null;
-                            const canInteract =
-                              !readOnly &&
-                              savingKey !== `assign-${slotKey}` &&
-                              (admin ||
-                                (assignment !== undefined &&
-                                  assignment.member_id ===
-                                    currentMember?.id));
-                            const chipStyle = selected
-                              ? status === 'done'
-                                ? styles.assignChipDone
-                                : status === 'skipped'
-                                  ? styles.assignChipSkipped
-                                  : styles.assignChipPending
-                              : styles.assignChip;
-                            const chipTextStyle = selected
-                              ? status === 'done'
-                                ? styles.assignChipTextDone
-                                : status === 'skipped'
-                                  ? styles.assignChipTextSkipped
-                                  : styles.assignChipTextPending
-                              : styles.assignChipText;
-                            if (!canInteract) {
-                              return (
-                                <Text
-                                  key={member.id}
-                                  style={[styles.assignChipIdle, chipStyle, chipTextStyle]}
-                                >
-                                  {firstName}
-                                </Text>
-                              );
-                            }
-                            return (
-                              <Pressable
-                                key={member.id}
-                                style={[styles.assignChipIdle, chipStyle]}
-                                disabled={savingKey === `assign-${slotKey}`}
-                                onPress={() =>
-                                  handleAssignmentTap(
-                                    dayIndex,
-                                    meal.id,
-                                    member.id
-                                  )
-                                }
-                                accessibilityLabel={`${firstName} pour ${day} ${meal.label}`}
-                              >
-                                <Text style={chipTextStyle}>{firstName}</Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                        {admin && assignment ? (
-                          <Pressable
-                            accessibilityLabel="Retirer cette attribution"
-                            disabled={savingKey === `assign-${slotKey}`}
-                            onPress={() =>
-                              void removeAssignment(dayIndex, meal.id)
-                            }
-                          >
-                            <Text style={styles.assignRemove}>✕</Text>
-                          </Pressable>
-                        ) : null}
-                      </View>
-                    );
-                  })
-              )}
-            </>
-          ) : null}
-        </View>
-      ) : null}
-
-      {admin && !surveyClosed && !hasAnyMenu ? (
-        <View style={styles.templateCard}>
-          <Text style={styles.templateTitle}>🧺 Pas encore de menus ?</Text>
-          <Text style={styles.templateHint}>
-            Applique une semaine type en un geste, tu pourras modifier chaque plat.
-          </Text>
-          {WEEK_TEMPLATES.map(template => (
-            <Pressable
-              key={template.id}
-              style={[
-                styles.templateButton,
-                savingKey === 'week-template' && styles.templateButtonDisabled,
-              ]}
-              disabled={savingKey === 'week-template'}
-              onPress={() => void applyWeekTemplate(template)}
-            >
-              <Text style={styles.templateButtonTitle}>{template.label}</Text>
-              <Text style={styles.templateButtonDesc}>{template.description}</Text>
-            </Pressable>
-          ))}
         </View>
       ) : null}
 
@@ -1695,9 +947,6 @@ export default function PlanningScreen() {
 
                 const summary = buildMealSummary(dayIndex, meal.id);
                 const hasSavedResponse = Boolean(responses[responseKey]);
-                const warnings = admin
-                  ? dishWarnings(menus[key] || '')
-                  : [];
 
                 return (
                   <FlashableView
@@ -1759,33 +1008,6 @@ export default function PlanningScreen() {
                           </Pressable>
                         ))}
                       </View>
-                    ) : null}
-
-                    {admin ? (
-                      <TextInput
-                        style={[
-                          styles.dishInput,
-                          surveyClosed && styles.dishInputLocked,
-                        ]}
-                        value={menus[key] ?? ''}
-                        onChangeText={value =>
-                          updateMenuDraft(dayIndex, meal.id, value)
-                        }
-                        onBlur={() => void saveMenu(dayIndex, meal.id)}
-                        placeholder={
-                          surveyClosed ? '' : 'Quel plat ce jour-là ?'
-                        }
-                        placeholderTextColor="#A8A29E"
-                        editable={
-                          !surveyClosed && savingKey !== `menu-${key}`
-                        }
-                        accessibilityLabel={`Plat pour ${day} — ${meal.label}`}
-                      />
-                    ) : null}
-                    {warnings.length > 0 ? (
-                      <Text style={styles.dishWarning}>
-                        ⚠️ {warnings.join(' · ')}
-                      </Text>
                     ) : null}
 
                     <View style={styles.mealExtras}>
@@ -1943,49 +1165,6 @@ const styles = StyleSheet.create({
   recapHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recapChevron: { color: '#6B5B45', fontSize: 16, fontWeight: '800' },
   recapCard: { backgroundColor: '#FFFFFF', borderColor: '#F3E2C4', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
-  onboardingCard: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14, gap: 10 },
-  onboardingTitle: { fontSize: 15, fontWeight: '800', color: '#78350F' },
-  onboardingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  onboardingCheck: { fontSize: 16, marginTop: 1 },
-  onboardingText: { flex: 1, gap: 2 },
-  onboardingLabel: { fontSize: 14, fontWeight: '700', color: '#431407' },
-  onboardingLabelDone: { color: '#166534', textDecorationLine: 'line-through' },
-  onboardingHint: { fontSize: 12, color: '#78716C' },
-  templateCard: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#6EE7B7',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
-    gap: 10,
-  },
-  templateTitle: { fontSize: 15, fontWeight: '800', color: '#064E3B' },
-  templateHint: { fontSize: 12, color: '#047857' },
-  templateButton: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#A7F3D0',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    gap: 2,
-  },
-  templateButtonDisabled: { opacity: 0.6 },
-  templateButtonTitle: { fontSize: 14, fontWeight: '700', color: '#065F46' },
-  templateButtonDesc: { fontSize: 12, color: '#78716C' },
-  dishInput: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E7E5E4',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 14,
-    color: '#1C1917',
-    marginBottom: 8,
-  },
-  dishInputLocked: { backgroundColor: '#F5F5F4' },
-  dishWarning: { fontSize: 12, color: '#B45309', marginBottom: 8 },
   printButton: {
     alignSelf: 'flex-start',
     backgroundColor: '#FFFFFF',
@@ -2007,84 +1186,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   quickLinkText: { fontSize: 13, fontWeight: '700', color: '#44403C' },
-  ideaCard: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
-    gap: 8,
-  },
-  ideaTitle: { fontSize: 15, fontWeight: '800', color: '#1E3A8A' },
-  ideaHint: { fontSize: 12, color: '#1D4ED8' },
-  ideaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  ideaChip: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#93C5FD',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  ideaChipText: { fontSize: 13, fontWeight: '600', color: '#1E40AF' },
-  assignCard: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#DDD6FE',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
-    gap: 8,
-  },
-  assignHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  assignTitle: { fontSize: 15, fontWeight: '800', color: '#4C1D95' },
-  assignChevron: { fontSize: 14, color: '#6D28D9' },
-  assignHint: { fontSize: 12, color: '#5B21B6' },
-  assignRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#EDE9FE',
-  },
-  assignSlot: {
-    width: 92,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#4C1D95',
-    paddingTop: 4,
-  },
-  assignChips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  assignChipIdle: {
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  assignChip: { borderColor: '#C4B5FD', backgroundColor: '#FFFFFF' },
-  assignChipPending: {
-    borderColor: '#A16207',
-    backgroundColor: '#FEF3C7',
-  },
-  assignChipDone: {
-    borderColor: '#166534',
-    backgroundColor: '#166534',
-  },
-  assignChipSkipped: {
-    borderColor: '#A8A29E',
-    backgroundColor: '#F5F5F4',
-  },
-  assignChipText: { fontSize: 12, fontWeight: '700', color: '#6D28D9' },
-  assignChipTextPending: { color: '#78350F' },
-  assignChipTextDone: { color: '#FFFFFF' },
-  assignChipTextSkipped: { color: '#A8A29E', textDecorationLine: 'line-through' },
-  assignRemove: { fontSize: 13, color: '#9B453E', fontWeight: '800', paddingTop: 4 },
   recapTitle: { color: '#B45309', fontSize: 16, fontWeight: '800', marginBottom: 8 },
   recapRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF3EE', paddingVertical: 6 },
   recapCell: { flex: 1, color: '#24352B', fontSize: 13, lineHeight: 18, paddingRight: 6 },
@@ -2210,22 +1311,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 10,
   },
-  todayMenuCard: {
-    backgroundColor: '#FFF6E0',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#EAD9B8',
-    padding: 14,
-    marginBottom: 12,
-    gap: 4,
-  },
-  todayMenuTitle: {
-    color: '#A16207',
-    fontWeight: '800',
-    fontSize: 15,
-    marginBottom: 2,
-  },
-  todayMenuLine: { color: '#24352B', fontSize: 14, fontWeight: '600' },
   feedback: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2699,51 +1784,4 @@ const styles = StyleSheet.create({
   helpLink: { alignItems: 'center', paddingVertical: 18 },
   shareMessage: { textAlign: 'center', color: '#B45309', fontSize: 14, paddingBottom: 12 },
   helpLinkText: { color: '#B45309', fontWeight: '700', fontSize: 14, textDecorationLine: 'underline' },
-  menuShareCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: '#F0E4CE',
-    padding: 16,
-    marginBottom: 14,
-    gap: 8,
-  },
-  menuShareTitle: {
-    color: '#B45309',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  menuShareHint: {
-    color: '#6B5B45',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  menuShareButtons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
-  },
-  menuShareButton: {
-    backgroundColor: '#FBF1E1',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#F0E4CE',
-  },
-  menuShareButtonPrimary: {
-    backgroundColor: '#B45309',
-    borderColor: '#B45309',
-  },
-  menuShareButtonText: {
-    color: '#B45309',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  menuShareButtonPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
 });
