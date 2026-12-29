@@ -969,11 +969,9 @@ function AccountPanel({
                 error instanceof Error ? error.message : '';
               showAppAlert(
                 'Impossible de quitter',
-                message.includes('superadmin')
-                  ? 'Ton accès superadministrateur est automatique : tu ne peux pas quitter une famille.'
-                  : message.includes('owner')
-                    ? 'Tu es administrateur d’une famille qui a encore des membres : transfère d’abord le rôle ou retire les autres membres.'
-                    : 'La fonction de sortie n’est pas encore activée sur le serveur. Réessaie plus tard.'
+                message.includes('owner')
+                  ? 'Tu es administrateur d’une famille qui a encore des membres : transfère d’abord le rôle ou retire les autres membres.'
+                  : 'La fonction de sortie n’est pas encore activée sur le serveur. Réessaie plus tard.'
               );
             } finally {
               setLeavingFamily(false);
