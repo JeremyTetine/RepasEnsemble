@@ -35,3 +35,13 @@ select fm.id, fm.family_id
 from public.family_members fm
 where fm.is_super_admin
   and not exists (select 1 from public.families f where f.id = fm.family_id);
+
+-- 6. Unicité de l'administrateur familial : après la migration de
+--    normalisation, chaque famille doit avoir au plus un admin
+--    (sauf cas particulier documenté : superadmin ET propriétaire).
+select f.id as family_id, f.name as famille, count(fm.id) as admins
+from public.families f
+join public.family_members fm
+  on fm.family_id = f.id and fm.role = 'admin'
+group by f.id, f.name
+having count(fm.id) > 1;
