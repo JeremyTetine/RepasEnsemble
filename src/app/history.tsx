@@ -17,7 +17,6 @@ import { isReadOnlyMember } from '@/lib/member-access';
 import {
   buildMealHistory,
   formatWeekRange,
-  getHistoryDayLabel,
   getWeekEndKey,
   HistoryMenuRow,
   HistoryResponseRow,
@@ -29,8 +28,8 @@ import { supabase } from '@/lib/supabase';
 
 const DAY_INDEXES = [0, 1, 2, 3, 4, 5, 6];
 const MEAL_COLUMNS = [
-  { id: 'lunch', label: 'Déjeuner' },
-  { id: 'dinner', label: 'Dîner' },
+  { id: 'lunch', label: 'Déjeuner', icon: '🍽️' },
+  { id: 'dinner', label: 'Dîner', icon: '🌙' },
 ];
 
 function plural(count: number, singular: string, pluralForm: string) {
@@ -59,6 +58,17 @@ type MealNote = {
   notes: string;
 };
 
+// Libellé court du jour pour les lignes d'historique (« lun. 12 »).
+function getDayShortLabel(weekStart: string, dayIndex: number) {
+  const date = new Date(`${weekStart}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + dayIndex);
+  return new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 export default function HistoryScreen() {
   const { currentMember, authUserId } = useCurrentMember();
   const familyId = currentMember?.familyId;
@@ -80,6 +90,12 @@ export default function HistoryScreen() {
       ...previous,
       [weekStart]: !(previous[weekStart] ?? weekStart === currentWeekStart),
     }));
+  const setAllWeeks = (open: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const week of weeks) next[week.weekStart] = open;
+    for (const week of upcoming) next[week.weekStart] = open;
+    setOpenWeeks(next);
+  };
 
   const currentWeekStart = getParisWeek(new Date()).startKey;
 
@@ -310,14 +326,11 @@ export default function HistoryScreen() {
   function renderMealExtras(
     mealDate: string,
     mealId: string,
-    weekStart: string,
-    dayIndex: number,
-    dish: string | null | undefined
+    rating: number | null,
+    notesText: string,
+    noteOpen: boolean
   ) {
     const key = mealNoteKey(mealDate, mealId);
-    const note = mealNotes[key];
-    const rating = note?.rating ?? null;
-    const noteOpen = openNoteKey === key;
     return (
       <View style={styles.mealExtras}>
         <View style={styles.mealExtrasRow}>
@@ -333,7 +346,7 @@ export default function HistoryScreen() {
               }
               hitSlop={4}
             >
-              <Text style={styles.star}>
+              <Text style={[styles.star, star <= (rating ?? 0) && styles.starFilled]}>
                 {rating !== null && star <= rating ? '★' : '☆'}
               </Text>
             </Pressable>
@@ -344,21 +357,21 @@ export default function HistoryScreen() {
               setOpenNoteKey(noteOpen ? null : key)
             }
           >
-            <Text style={styles.noteToggle}>
-              {note?.notes ? '💬' : '✏️'}
+            <Text style={[styles.noteToggle, notesText ? styles.noteToggleActive : null]}>
+              {notesText ? '💬' : '✏️'}
             </Text>
           </Pressable>
         </View>
         {noteOpen ? (
           <TextInput
             style={styles.noteInput}
-            value={noteDrafts[key] ?? note?.notes ?? ''}
+            value={noteDrafts[key] ?? notesText}
             onChangeText={value =>
               setNoteDrafts(previous => ({ ...previous, [key]: value }))
             }
             onEndEditing={() =>
               void saveMealNote(mealDate, mealId, {
-                notes: noteDrafts[key] ?? note?.notes ?? '',
+                notes: noteDrafts[key] ?? notesText,
               })
             }
             placeholder="Note familiale (goût, variante…)"
@@ -374,7 +387,7 @@ export default function HistoryScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#A16207" />
+          <ActivityIndicator size="large" color="#B45309" />
           <Text style={styles.loadingText}>Chargement de l&apos;historique...</Text>
         </View>
       </SafeAreaView>
@@ -384,99 +397,141 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>MÉMOIRE DES REPAS</Text>
-        <Text style={styles.title}>Historique</Text>
+        <View style={styles.header}>
+          <View style={styles.headerIcon}>
+            <Text style={styles.headerIconText}>🗓️</Text>
+          </View>
+          <View style={styles.headerText}>
+            <Text style={styles.eyebrow}>MÉMOIRE DES REPAS</Text>
+            <Text style={styles.title}>Historique</Text>
+          </View>
+        </View>
         <Text style={styles.subtitle}>
           Retrouve les plats servis et le nombre de convives des périodes
           précédentes.
         </Text>
 
         {weeks.length > 0 ? (
-          <View style={styles.exportRow}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={exportCsv}
-              style={styles.exportButton}
-            >
-              <Text style={styles.exportButtonText}>⬇ CSV</Text>
-            </Pressable>
-            {Platform.OS === 'web' ? (
+          <View style={styles.toolbar}>
+            <View style={styles.exportRow}>
               <Pressable
                 accessibilityRole="button"
-                onPress={exportPdf}
+                onPress={exportCsv}
                 style={styles.exportButton}
               >
-                <Text style={styles.exportButtonText}>🖨 PDF</Text>
+                <Text style={styles.exportButtonText}>⬇ CSV</Text>
               </Pressable>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/stats' as never)}
-              style={styles.exportButton}
-            >
-              <Text style={styles.exportButtonText}>📊 Stats</Text>
-            </Pressable>
+              {Platform.OS === 'web' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={exportPdf}
+                  style={styles.exportButton}
+                >
+                  <Text style={styles.exportButtonText}>🖨 PDF</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/stats' as never)}
+                style={styles.exportButton}
+              >
+                <Text style={styles.exportButtonText}>📊 Stats</Text>
+              </Pressable>
+            </View>
+            <View style={styles.expandRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setAllWeeks(true)}
+                style={styles.expandButton}
+              >
+                <Text style={styles.expandButtonText}>Tout déplier</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setAllWeeks(false)}
+                style={styles.expandButton}
+              >
+                <Text style={styles.expandButtonText}>Tout replier</Text>
+              </Pressable>
+            </View>
           </View>
         ) : null}
 
-        {upcoming.map(week => (
-          <View key={week.weekStart} style={styles.weekCard}>
-            <Pressable accessibilityRole="button" onPress={() => toggleWeek(week.weekStart)}>
-            <Text style={styles.weekTitle}>
-              {isWeekOpen(week.weekStart) ? '▾ ' : '▸ '}{week.label} ·{' '}
-              {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
-            </Text>
-            <Text style={styles.weekMeta}>
-              Qui mange, pour prévoir les proportions
-            </Text>
-            </Pressable>
-            <View style={[styles.table, !isWeekOpen(week.weekStart) && { display: 'none' }]}>
-              <View style={[styles.tableRow, styles.tableHeaderRow]}>
-                <Text style={[styles.dayCell, styles.headerCell]}>Jour</Text>
-                {MEAL_COLUMNS.map(column => (
-                  <Text key={column.id} style={[styles.mealCell, styles.headerCell]}>
-                    {column.label}
-                  </Text>
-                ))}
-              </View>
-              {DAY_INDEXES.map(dayIndex => (
-                <View
-                  key={dayIndex}
-                  style={[styles.tableRow, dayIndex % 2 === 1 && styles.tableRowAlt]}
-                >
-                  <Text style={styles.dayCell}>
-                    {getHistoryDayLabel(week.weekStart, dayIndex)}
-                  </Text>
-                  {MEAL_COLUMNS.map(column => {
-                    const meal = week.meals[`${dayIndex}-${column.id}`];
-                    return (
-                      <View key={column.id} style={styles.mealCell}>
-                        {meal && (meal.people > 0 || meal.dish) ? (
-                          <>
-                            <Text style={styles.mealDish}>
-                              {meal.dish || 'Plat à définir'}
-                            </Text>
-                            <Text style={styles.mealPeople}>
-                              {meal.people}{' '}
-                              {plural(meal.people, 'personne', 'personnes')}
-                            </Text>
-                            {meal.names.length > 0 && (
-                              <Text style={styles.mealNames}>
-                                {meal.names.join(', ')}
-                              </Text>
-                            )}
-                          </>
-                        ) : (
-                          <Text style={styles.mealEmpty}>—</Text>
-                        )}
+        {upcoming.length > 0 ? (
+          <>
+            <Text style={styles.sectionLabel}>À VENIR</Text>
+            {upcoming.map(week => {
+              const open = isWeekOpen(week.weekStart);
+              return (
+                <View key={week.weekStart} style={[styles.weekCard, styles.weekCardUpcoming]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => toggleWeek(week.weekStart)}
+                    style={styles.weekHeader}
+                  >
+                    <View style={styles.weekHeaderLeft}>
+                      <View style={[styles.weekBadge, styles.weekBadgeUpcoming]}>
+                        <Text style={styles.weekBadgeText}>🔮</Text>
                       </View>
-                    );
-                  })}
+                      <View style={styles.weekHeaderText}>
+                        <Text style={styles.weekTitle}>{week.label}</Text>
+                        <Text style={styles.weekRange}>
+                          {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.chevron}>{open ? '▾' : '▸'}</Text>
+                  </Pressable>
+                  <Text style={styles.weekMeta}>
+                    Qui mange, pour prévoir les proportions
+                  </Text>
+                  {open ? (
+                    <View style={styles.daysList}>
+                      {DAY_INDEXES.map(dayIndex => (
+                        <View key={dayIndex} style={styles.dayRow}>
+                          <Text style={styles.dayLabel}>
+                            {getDayShortLabel(week.weekStart, dayIndex)}
+                          </Text>
+                          <View style={styles.dayMeals}>
+                            {MEAL_COLUMNS.map(column => {
+                              const meal = week.meals[`${dayIndex}-${column.id}`];
+                              return (
+                                <View key={column.id} style={styles.mealBlock}>
+                                  <Text style={styles.mealColumnLabel}>
+                                    {column.icon} {column.label}
+                                  </Text>
+                                  {meal && (meal.people > 0 || meal.dish) ? (
+                                    <>
+                                      <Text style={styles.mealDish}>
+                                        {meal.dish || 'Plat à définir'}
+                                      </Text>
+                                      <Text style={styles.mealPeople}>
+                                        👥 {meal.people}{' '}
+                                        {plural(meal.people, 'personne', 'personnes')}
+                                      </Text>
+                                      {meal.names.length > 0 && (
+                                        <Text style={styles.mealNames}>
+                                          {meal.names.join(', ')}
+                                        </Text>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <Text style={styles.mealEmpty}>—</Text>
+                                  )}
+                                </View>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
-              ))}
-            </View>
-          </View>
-        ))}
+              );
+            })}
+          </>
+        ) : null}
+
         {notice ? (
           <View style={styles.noticeCard}>
             <Text style={styles.noticeText}>{notice}</Text>
@@ -485,8 +540,10 @@ export default function HistoryScreen() {
             </Pressable>
           </View>
         ) : null}
+
         {error ? (
           <View style={styles.errorCard}>
+            <Text style={styles.errorIcon}>⚠️</Text>
             <Text style={styles.errorTitle}>Historique indisponible</Text>
             <Text style={styles.errorText}>{error}</Text>
             <Pressable
@@ -499,6 +556,7 @@ export default function HistoryScreen() {
           </View>
         ) : weeks.length === 0 ? (
           <View style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>🍽️</Text>
             <Text style={styles.emptyTitle}>Aucune période passée</Text>
             <Text style={styles.emptyText}>
               Les périodes terminées apparaîtront ici avec les plats prévus et
@@ -506,74 +564,102 @@ export default function HistoryScreen() {
             </Text>
           </View>
         ) : (
-          weeks.map(week => (
-            <View key={week.weekStart} style={styles.weekCard}>
-              <Pressable accessibilityRole="button" onPress={() => toggleWeek(week.weekStart)}>
-              <Text style={styles.weekTitle}>
-                {isWeekOpen(week.weekStart) ? '▾ ' : '▸ '}{formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
-              </Text>
-              <Text style={styles.weekMeta}>
-                {week.plannedMeals}{' '}
-                {plural(week.plannedMeals, 'plat prévu', 'plats prévus')} ·{' '}
-                {week.totalPeople}{' '}
-                {plural(week.totalPeople, 'présence confirmée', 'présences confirmées')}
-              </Text>
-              </Pressable>
-              <View style={[styles.table, !isWeekOpen(week.weekStart) && { display: 'none' }]}>
-                <View style={[styles.tableRow, styles.tableHeaderRow]}>
-                  <Text style={[styles.dayCell, styles.headerCell]}>Jour</Text>
-                  {MEAL_COLUMNS.map(column => (
-                    <Text key={column.id} style={[styles.mealCell, styles.headerCell]}>
-                      {column.label}
-                    </Text>
-                  ))}
-                </View>
-                {DAY_INDEXES.map(dayIndex => (
-                  <View key={dayIndex} style={[styles.tableRow, dayIndex % 2 === 1 && styles.tableRowAlt]}>
-                    <Text style={styles.dayCell}>
-                      {getHistoryDayLabel(week.weekStart, dayIndex)}
-                    </Text>
-                    {MEAL_COLUMNS.map(column => {
-                      const meal = week.meals.find(
-                        item => item.dayIndex === dayIndex && item.mealId === column.id
-                      );
-                      return (
-                        <View key={column.id} style={styles.mealCell}>
-                          {meal ? (
-                            <>
-                              <Text style={styles.mealDish}>
-                                {meal.dish || 'Aucun plat noté'}
-                              </Text>
-                              <Text style={styles.mealPeople}>
-                                {meal.people}{' '}
-                                {plural(meal.people, 'personne', 'personnes')}
-                              </Text>
-                              {renderMealExtras(
-                                addDaysKey(week.weekStart, dayIndex),
-                                column.id,
-                                week.weekStart,
-                                dayIndex,
-                                meal.dish
-                              )}
-                            </>
-                          ) : (
-                            <Text style={styles.mealEmpty}>—</Text>
-                          )}
+          <>
+            <Text style={styles.sectionLabel}>SEMAINES PASSÉES</Text>
+            {weeks.map(week => {
+              const open = isWeekOpen(week.weekStart);
+              return (
+                <View key={week.weekStart} style={styles.weekCard}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => toggleWeek(week.weekStart)}
+                    style={styles.weekHeader}
+                  >
+                    <View style={styles.weekHeaderLeft}>
+                      <View style={styles.weekBadge}>
+                        <Text style={styles.weekBadgeText}>🗓️</Text>
+                      </View>
+                      <View style={styles.weekHeaderText}>
+                        <Text style={styles.weekTitle}>
+                          Semaine {formatWeekRange(week.weekStart, getWeekEndKey(week.weekStart))}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.weekHeaderRight}>
+                      <View style={styles.metaChip}>
+                        <Text style={styles.metaChipText}>
+                          🍽️ {week.plannedMeals}
+                        </Text>
+                      </View>
+                      <View style={[styles.metaChip, styles.metaChipPeople]}>
+                        <Text style={styles.metaChipText}>
+                          👥 {week.totalPeople}
+                        </Text>
+                      </View>
+                      <Text style={styles.chevron}>{open ? '▾' : '▸'}</Text>
+                    </View>
+                  </Pressable>
+                  {open ? (
+                    <View style={styles.daysList}>
+                      {DAY_INDEXES.map(dayIndex => (
+                        <View key={dayIndex} style={styles.dayRow}>
+                          <Text style={styles.dayLabel}>
+                            {getDayShortLabel(week.weekStart, dayIndex)}
+                          </Text>
+                          <View style={styles.dayMeals}>
+                            {MEAL_COLUMNS.map(column => {
+                              const meal = week.meals.find(
+                                item => item.dayIndex === dayIndex && item.mealId === column.id
+                              );
+                              return (
+                                <View key={column.id} style={styles.mealBlock}>
+                                  <Text style={styles.mealColumnLabel}>
+                                    {column.icon} {column.label}
+                                  </Text>
+                                  {meal ? (
+                                    <>
+                                      <Text style={styles.mealDish}>
+                                        {meal.dish || 'Aucun plat noté'}
+                                      </Text>
+                                      <Text style={styles.mealPeople}>
+                                        👥 {meal.people}{' '}
+                                        {plural(meal.people, 'personne', 'personnes')}
+                                      </Text>
+                                      {(() => {
+                                        const mealDate = addDaysKey(week.weekStart, dayIndex);
+                                        const key = mealNoteKey(mealDate, column.id);
+                                        const note = mealNotes[key];
+                                        return renderMealExtras(
+                                          mealDate,
+                                          column.id,
+                                          note?.rating ?? null,
+                                          note?.notes || '',
+                                          openNoteKey === key
+                                        );
+                                      })()}
+                                    </>
+                                  ) : (
+                                    <Text style={styles.mealEmpty}>—</Text>
+                                  )}
+                                </View>
+                              );
+                            })}
+                          </View>
                         </View>
-                      );
-                    })}
-                  </View>
-                ))}
-              </View>
-            </View>
-          ))
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </>
         )}
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/')}
           style={styles.backButton}
         >
-          <Text style={styles.backButtonText}>Retour au planning</Text>
+          <Text style={styles.backButtonText}>← Retour au planning</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -598,91 +684,180 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   loadingText: { color: '#78847B' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  headerIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: '#FBEED3',
+    borderWidth: 1,
+    borderColor: '#F0DDB8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerIconText: { fontSize: 22 },
+  headerText: { flex: 1 },
   eyebrow: {
-    color: '#78847B',
+    color: '#B45309',
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.4,
   },
-  title: { color: '#24352B', fontSize: 28, fontWeight: '800', marginTop: 4 },
+  title: { color: '#24352B', fontSize: 28, fontWeight: '800', marginTop: 2 },
   subtitle: {
     color: '#78847B',
     lineHeight: 20,
     marginTop: 6,
     marginBottom: 18,
   },
+  sectionLabel: {
+    color: '#9AA79D',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  toolbar: { marginBottom: 16, gap: 10 },
+  exportRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  exportButton: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E4CFA9',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  exportButtonText: { color: '#A16207', fontWeight: '800', fontSize: 13 },
+  expandRow: { flexDirection: 'row', gap: 10 },
+  expandButton: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  expandButtonText: {
+    color: '#78847B',
+    fontWeight: '700',
+    fontSize: 12,
+    textDecorationLine: 'underline',
+  },
   weekCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 17,
+    borderRadius: 18,
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: '#F0E4C8',
   },
+  weekCardUpcoming: {
+    borderColor: '#CBE3D2',
+    backgroundColor: '#FBFDF9',
+  },
+  weekHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  weekHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  weekHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  weekHeaderText: { flex: 1 },
+  weekBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#FBEED3',
+    borderWidth: 1,
+    borderColor: '#F0DDB8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekBadgeUpcoming: {
+    backgroundColor: '#E4F3EA',
+    borderColor: '#B4DCC3',
+  },
+  weekBadgeText: { fontSize: 17 },
   weekTitle: {
     color: '#24352B',
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     textTransform: 'capitalize',
   },
-  weekMeta: { color: '#78847B', fontSize: 12, marginTop: 5, marginBottom: 10 },
-  exportRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  exportButton: {
-    backgroundColor: '#F3E7C8',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  exportButtonText: { color: '#A16207', fontWeight: '800', fontSize: 13 },
-  table: {
-    borderWidth: 1,
-    borderColor: '#F3E7C8',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#F0E4C8',
-  },
-  tableRowAlt: { backgroundColor: '#F7EFD8' },
-  tableHeaderRow: {
-    backgroundColor: '#A16207',
-    borderTopWidth: 0,
-  },
-  headerCell: {
-    color: '#FFFFFF',
+  weekRange: {
+    color: '#A16207',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
+    marginTop: 2,
+    textTransform: 'capitalize',
   },
-  dayCell: {
-    width: 92,
-    padding: 10,
+  weekMeta: {
+    color: '#78847B',
+    fontSize: 12,
+    marginTop: 10,
+    marginBottom: 2,
+  },
+  metaChip: {
+    backgroundColor: '#F7EFD8',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  metaChipPeople: { backgroundColor: '#E4F3EA' },
+  metaChipText: { color: '#6B5B45', fontSize: 12, fontWeight: '800' },
+  chevron: { color: '#A16207', fontSize: 16, fontWeight: '800', marginLeft: 4 },
+  daysList: { marginTop: 8 },
+  dayRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F6EFDF',
+  },
+  dayLabel: {
+    width: 64,
     color: '#A16207',
     fontSize: 12,
     fontWeight: '800',
     textTransform: 'capitalize',
+    paddingTop: 2,
   },
-  mealCell: {
+  dayMeals: { flex: 1, flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  mealBlock: {
     flex: 1,
+    minWidth: 140,
+    backgroundColor: '#FBF9F3',
+    borderWidth: 1,
+    borderColor: '#F0E4C8',
+    borderRadius: 12,
     padding: 10,
-    borderLeftWidth: 1,
-    borderLeftColor: '#F0E4C8',
+  },
+  mealColumnLabel: {
+    color: '#9AA79D',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 4,
   },
   mealDish: { color: '#24352B', fontSize: 14, fontWeight: '700' },
   mealPeople: { color: '#78847B', fontSize: 12, marginTop: 3 },
-  mealEmpty: { color: '#B9C4B9', fontSize: 14 },
+  mealEmpty: { color: '#D6CDBB', fontSize: 13 },
   mealNames: { color: '#A16207', fontSize: 12, marginTop: 3 },
   mealExtras: { marginTop: 6, gap: 6 },
   mealExtrasRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  star: { fontSize: 15, color: '#D97706' },
-  noteToggle: { fontSize: 14 },
-  remakeText: { color: '#315B45', fontSize: 12, fontWeight: '800' },
+  star: { fontSize: 15, color: '#D6CDBB' },
+  starFilled: { color: '#F59E0B' },
+  noteToggle: { fontSize: 14, opacity: 0.55 },
+  noteToggleActive: { opacity: 1 },
   noteInput: {
-    backgroundColor: '#F7F8F4',
+    backgroundColor: '#FFFFFF',
     borderColor: '#E8EDE7',
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 12,
@@ -697,7 +872,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF7EF',
     borderColor: '#B7D9C3',
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
     marginBottom: 12,
   },
@@ -705,31 +880,51 @@ const styles = StyleSheet.create({
   noticeClose: { color: '#315B45', fontWeight: '800', marginLeft: 10 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 15,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#F0E4C8',
-    padding: 17,
+    padding: 22,
+    alignItems: 'center',
   },
-  emptyTitle: { color: '#24352B', fontWeight: '800' },
-  emptyText: { color: '#78847B', fontSize: 13, lineHeight: 19, marginTop: 5 },
+  emptyIcon: { fontSize: 30, marginBottom: 8 },
+  emptyTitle: { color: '#24352B', fontWeight: '800', fontSize: 16 },
+  emptyText: {
+    color: '#78847B',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+    textAlign: 'center',
+  },
   errorCard: {
     backgroundColor: '#FFF5F3',
     borderColor: '#F0D8D4',
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'flex-start',
   },
+  errorIcon: { fontSize: 24, marginBottom: 4 },
   errorTitle: { color: '#9B453E', fontWeight: '800' },
   errorText: { color: '#7D5B57', fontSize: 12, marginTop: 4 },
-  retryButton: { alignSelf: 'flex-start', paddingTop: 10 },
-  retryText: { color: '#9B453E', fontWeight: '800' },
+  retryButton: {
+    marginTop: 10,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#F0D8D4',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  retryText: { color: '#9B453E', fontWeight: '800', fontSize: 13 },
   backButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#F3E7C8',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    marginTop: 6,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E4CFA9',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginTop: 8,
   },
-  backButtonText: { color: '#A16207', fontWeight: '700' },
+  backButtonText: { color: '#A16207', fontWeight: '700', fontSize: 14 },
 });
