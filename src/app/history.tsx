@@ -111,6 +111,7 @@ export default function HistoryScreen() {
   const isCurrentMonth = cursorMonthKey === currentMonthKey;
 
   const [days, setDays] = useState<Map<string, CalendarDay>>(new Map());
+  const [familySize, setFamilySize] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(
@@ -168,6 +169,7 @@ export default function HistoryScreen() {
           responsesResult.error || membersResult.error || notesResult.error;
         if (queryError) throw queryError;
 
+        setFamilySize(membersResult.data?.length ?? 0);
         const memberNames = new Map(
           (membersResult.data || []).map(member => [
             member.id as string,
@@ -535,7 +537,7 @@ export default function HistoryScreen() {
                   const isFuture = cell.dateKey > todayKey;
                   const level = isFuture
                     ? 0
-                    : dayIntensityLevel(cell.day?.people ?? 0);
+                    : dayIntensityLevel(cell.day?.people ?? 0, familySize);
                   const palette = dayLevels[level];
                   const isSelected = cell.dateKey === selectedDate;
                   const convives = cell.day?.people ?? 0;

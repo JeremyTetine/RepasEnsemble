@@ -31,10 +31,6 @@ export type MonthGridCell = {
 // Repas affichés dans l'ordre (petit-déjeuner, déjeuner, dîner).
 const MEAL_ORDER = ['breakfast', 'lunch', 'dinner'];
 
-// Seuils d'intensité : <4 = peu, 4-6 = moyen, >=7 = beaucoup.
-const INTENSITY_MEDIUM = 4;
-const INTENSITY_HIGH = 7;
-
 export function mealDateKey(weekStart: string, dayIndex: number) {
   const date = new Date(`${weekStart}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + dayIndex);
@@ -140,11 +136,25 @@ function mealSortIndex(mealId: string) {
   return index === -1 ? MEAL_ORDER.length : index;
 }
 
-/** Niveau d'intensité 0-3 selon le nombre de convives du jour. */
-export function dayIntensityLevel(people: number) {
+// Échelle relative d'intensité : le niveau compare les convives du
+// jour (présents + invités, déjà inclus dans `people`) à la taille
+// de la famille. Une table complète ou complète + invités = niveau 3.
+const INTENSITY_MEDIUM_RATIO = 0.6; // >= 60 % de la famille
+const INTENSITY_FULL_RATIO = 1.0; // >= 100 % (invités en bonus)
+
+/**
+ * Niveau d'intensité 0-3 :
+ *   0 : aucun repas ;
+ *   1 : peu de monde (< 60 % de la famille) ;
+ *   2 : monde moyen (60 % à < 100 %) ;
+ *   3 : table complète ou complète + invités (>= 100 %).
+ */
+export function dayIntensityLevel(people: number, familySize: number) {
   if (people <= 0) return 0;
-  if (people >= INTENSITY_HIGH) return 3;
-  if (people >= INTENSITY_MEDIUM) return 2;
+  const size = Math.max(1, familySize);
+  const ratio = people / size;
+  if (ratio >= INTENSITY_FULL_RATIO) return 3;
+  if (ratio >= INTENSITY_MEDIUM_RATIO) return 2;
   return 1;
 }
 

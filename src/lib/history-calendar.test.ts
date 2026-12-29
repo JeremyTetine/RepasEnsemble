@@ -120,14 +120,35 @@ describe('buildMonthDays', () => {
 });
 
 describe('dayIntensityLevel', () => {
-  it('renvoie 0 sans convive, puis 3 niveaux croissants', () => {
-    expect(dayIntensityLevel(0)).toBe(0);
-    expect(dayIntensityLevel(1)).toBe(1);
-    expect(dayIntensityLevel(3)).toBe(1);
-    expect(dayIntensityLevel(4)).toBe(2);
-    expect(dayIntensityLevel(6)).toBe(2);
-    expect(dayIntensityLevel(7)).toBe(3);
-    expect(dayIntensityLevel(12)).toBe(3);
+  it('renvoie 0 sans convive, quel que soit le nombre de membres', () => {
+    expect(dayIntensityLevel(0, 4)).toBe(0);
+    expect(dayIntensityLevel(0, 7)).toBe(0);
+  });
+
+  it('famille de 2 : 1 personne = peu, 2 = table complète', () => {
+    expect(dayIntensityLevel(1, 2)).toBe(1); // 50 %
+    expect(dayIntensityLevel(2, 2)).toBe(3); // 100 %
+    expect(dayIntensityLevel(3, 2)).toBe(3); // +1 invité
+  });
+
+  it('famille de 4 : paliers relatifs à 4 membres', () => {
+    expect(dayIntensityLevel(2, 4)).toBe(1); // 50 %
+    expect(dayIntensityLevel(3, 4)).toBe(2); // 75 %
+    expect(dayIntensityLevel(4, 4)).toBe(3); // 100 %
+    expect(dayIntensityLevel(6, 4)).toBe(3); // complète + invités
+  });
+
+  it('famille de 7 : les invités font basculer au niveau max', () => {
+    expect(dayIntensityLevel(4, 7)).toBe(1); // ~57 %
+    expect(dayIntensityLevel(5, 7)).toBe(2); // ~71 %
+    expect(dayIntensityLevel(6, 7)).toBe(2); // ~86 %
+    expect(dayIntensityLevel(7, 7)).toBe(3); // 100 %
+    expect(dayIntensityLevel(8, 7)).toBe(3); // +1 invité
+  });
+
+  it('tolère une taille de famille nulle ou négative', () => {
+    expect(dayIntensityLevel(1, 0)).toBe(3); // retombe sur taille 1
+    expect(dayIntensityLevel(0, 0)).toBe(0);
   });
 });
 
