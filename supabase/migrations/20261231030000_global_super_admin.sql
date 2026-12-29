@@ -46,12 +46,28 @@ alter table public.super_admins enable row level security;
 revoke all on public.super_admins from public, anon, authenticated;
 
 -- Compte de Jérémy, résolu par e-mail côté serveur (une seule fois,
--- l'UUID est ensuite la seule référence utilisée).
-insert into public.super_admins (user_id)
-select u.id
-from auth.users u
-where lower(u.email) = 'jeremy.zolver@icloud.com'
-on conflict (user_id) do nothing;
+-- l'UUID est ensuite la seule référence utilisée). La migration
+-- ÉCHOUE si le compte est introuvable : un superadmin absent
+-- passerait inaperçu sinon.
+do $$
+declare
+  v_user_id uuid;
+begin
+  select u.id
+  into v_user_id
+  from auth.users u
+  where lower(u.email) = 'jeremy.zolver@icloud.com';
+
+  if v_user_id is null then
+    raise exception
+      'super admin account not found: jeremy.zolver@icloud.com';
+  end if;
+
+  insert into public.super_admins (user_id)
+  values (v_user_id)
+  on conflict (user_id) do nothing;
+end;
+$$;
 
 -- ------------------------------------------------------------------
 -- 2. Helper is_super_admin() + colonne family_members.is_super_admin
