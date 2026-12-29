@@ -211,7 +211,6 @@ export default function TabLayout() {
   const [notice, setNotice] = useState<Notice>(null);
   const [phoneMode, setPhoneMode] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [phoneName, setPhoneName] = useState('');
   const [phoneCode, setPhoneCode] = useState('');
   const [phoneCodeSent, setPhoneCodeSent] = useState(false);
   const [phoneSecondsLeft, setPhoneSecondsLeft] = useState(0);
@@ -882,7 +881,6 @@ export default function TabLayout() {
   function resetPhoneAuth() {
     setPhoneMode(false);
     setPhoneNumber('');
-    setPhoneName('');
     setPhoneCode('');
     setPhoneCodeSent(false);
     setPhoneSecondsLeft(0);
@@ -902,10 +900,12 @@ export default function TabLayout() {
     try {
       setConnecting(true);
       setNotice(null);
-      const cleanName = phoneName.trim();
+      // shouldCreateUser: false → jamais de doublon de compte. Le SMS
+      // ne sert qu'à se connecter avec un numéro déjà associé via
+      // « Mon compte → Numéro de téléphone ».
       const { error } = await supabase.auth.signInWithOtp({
         phone,
-        options: cleanName ? { data: { name: cleanName } } : undefined,
+        options: { shouldCreateUser: false },
       });
       if (error) throw error;
       setPhoneCodeSent(true);
@@ -1676,23 +1676,14 @@ export default function TabLayout() {
 
               {phoneMode && (
                 <View style={styles.phoneSection}>
-                  {!phoneCodeSent ? (
-                    <>
-                      <Text style={styles.label}>
-                        Prénom (optionnel, pour un nouveau compte)
-                      </Text>
-                      <TextInput
-                        style={styles.input}
-                        value={phoneName}
-                        onChangeText={setPhoneName}
-                        placeholder="Ton prénom"
-                        placeholderTextColor="#9AA79D"
-                        autoCapitalize="words"
-                      />
-                    </>
-                  ) : null}
                   <Text style={styles.label}>
                     Numéro de téléphone
+                  </Text>
+                  <Text style={styles.helperText}>
+                    Réservé aux numéros déjà associés à ton compte
+                    (Mon compte → Numéro de téléphone). Pas encore associé ?
+                    Crée d’abord ton compte par e-mail, puis rattache ton
+                    numéro depuis ton profil.
                   </Text>
                   <TextInput
                     style={styles.input}

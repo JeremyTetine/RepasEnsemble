@@ -80,6 +80,15 @@ describe('getPhoneAuthErrorMessage', () => {
     ).toContain('SMS');
   });
 
+  it('explique qu’un numéro inconnu ne peut pas créer de compte', () => {
+    expect(
+      getPhoneAuthErrorMessage({
+        code: 'signup_disabled',
+        message: 'Signups not allowed for otp',
+      }),
+    ).toContain('Aucun compte');
+  });
+
   it('signale un numéro déjà associé à un autre compte', () => {
     expect(
       getPhoneAuthErrorMessage({

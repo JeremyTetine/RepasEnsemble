@@ -77,6 +77,13 @@ export function getPhoneAuthErrorMessage(error: unknown): string {
     return 'La connexion par SMS n’est pas encore activée. Utilise ton e-mail et ton mot de passe.';
   }
   if (
+    code === 'signup_disabled' ||
+    message.includes('signups not allowed') ||
+    message.includes('signup is disabled')
+  ) {
+    return 'Aucun compte n’est associé à ce numéro. Crée d’abord ton compte par e-mail, puis associe ton numéro depuis « Mon compte → Numéro de téléphone ».';
+  }
+  if (
     code === 'phone_exists' ||
     message.includes('already') ||
     message.includes('already exists') ||
