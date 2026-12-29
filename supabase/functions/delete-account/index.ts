@@ -1,3 +1,6 @@
+// ⚠️ NON DÉPLOYÉ : cette fonction n'existe pas en production.
+// Conservée comme brouillon — le parcours « supprimer mon compte »
+// de l'appli ne l'appelle pas (à vérifier côté client).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;

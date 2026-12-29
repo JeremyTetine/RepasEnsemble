@@ -48,7 +48,7 @@ export async function sendFamilyInvitationEmail(
             : '';
         throw new Error(
           detail
-            ? payload.message + ' (Mailjet ' + status + ' : ' + detail + ')'
+            ? payload.message + ' (Brevo ' + status + ' : ' + detail + ')'
             : payload.message
         );
       }
