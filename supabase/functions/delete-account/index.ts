@@ -6,17 +6,16 @@
 // verify_jwt est activé côté plateforme (défaut) en plus de ce
 // contrôle.
 //
-// Ordre des opérations :
-//   1. refus si l'utilisateur est admin d'une famille (transfert ou
-//      départ préalable requis — jamais de famille sans admin) ;
-//   2. suppression de ses lignes family_members ;
-//   3. suppression des familles devenues vides (cascade) ;
-//   4. nettoyage du registre super_admins (pas de FK vers auth.users) ;
-//   5. suppression du compte Auth (deleteUser).
+// Données familiales : les lignes family_members ne sont PAS
+// supprimées dans une famille partagée — elles sont anonymisées
+// (« Ancien membre », date de naissance effacée, préférences
+// alimentaires supprimées) pour que l'historique et les menus
+// restent lisibles. Une famille où l'utilisateur est le seul membre
+// est supprimée en cascade, comme leave_family.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import {
-  findEmptyFamilyIds,
-  hasBlockingAdminMembership,
+  planAccountDeletion,
+  type FamilyMemberLite,
   type MembershipRow,
 } from '../_shared/account-deletion.ts';
 
@@ -83,7 +82,7 @@ Deno.serve(async request => {
 
   const { data: memberships, error: membershipsError } = await admin
     .from('family_members')
-    .select('id, family_id, role')
+    .select('id, family_id, auth_user_id, role')
     .eq('auth_user_id', user.id);
 
   if (membershipsError || !memberships) {
@@ -94,63 +93,99 @@ Deno.serve(async request => {
   }
 
   const rows = memberships as MembershipRow[];
+  const familyIds = [...new Set(rows.map(row => row.family_id))];
 
-  if (hasBlockingAdminMembership(rows)) {
-    return respond(409, {
+  // Tous les membres des familles concernées + familles possédées.
+  const [allMembersResult, ownedResult] = await Promise.all([
+    familyIds.length > 0
+      ? admin
+          .from('family_members')
+          .select('id, family_id, auth_user_id, role')
+          .in('family_id', familyIds)
+      : Promise.resolve({ data: [], error: null }),
+    familyIds.length > 0
+      ? admin
+          .from('families')
+          .select('id')
+          .in('id', familyIds)
+          .eq('owner_user_id', user.id)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  if (allMembersResult.error || ownedResult.error) {
+    return respond(500, {
       ok: false,
-      error:
-        'Tu es administrateur d’une famille. Transfère l’administration ou quitte la famille avant de supprimer ton compte.',
+      error: 'Impossible de vérifier tes familles. Réessaie.',
     });
   }
 
-  const familyIds = rows.map(row => row.family_id);
+  const plan = planAccountDeletion(
+    user.id,
+    rows,
+    (allMembersResult.data || []) as FamilyMemberLite[],
+    ((ownedResult.data || []) as { id: string }[]).map(row => row.id)
+  );
 
-  if (familyIds.length > 0) {
-    const { data: deletedMemberships, error: membershipDeleteError } =
-      await admin
-        .from('family_members')
-        .delete()
-        .eq('auth_user_id', user.id)
-        .select('id');
+  if (plan.status === 'blocked') {
+    return respond(409, {
+      ok: false,
+      error:
+        plan.reason === 'admin'
+          ? 'Tu es administrateur d’une famille. Transfère l’administration ou quitte la famille avant de supprimer ton compte.'
+          : 'Tu es propriétaire d’une famille sans autre administrateur. Transfère l’administration avant de supprimer ton compte.',
+    });
+  }
 
-    if (membershipDeleteError || !deletedMemberships) {
+  // Transfert de propriété avant toute suppression.
+  for (const transfer of plan.transferOwner) {
+    const { error: transferError } = await admin
+      .from('families')
+      .update({ owner_user_id: transfer.newOwnerId })
+      .eq('id', transfer.familyId)
+      .eq('owner_user_id', user.id);
+    if (transferError) {
       return respond(500, {
         ok: false,
-        error: 'Impossible de retirer tes familles. Réessaie.',
-      });
-    }
-
-    if (deletedMemberships.length !== rows.length) {
-      return respond(409, {
-        ok: false,
         error:
-          'Tes familles ont changé entre-temps. Réessaie la suppression.',
+          'La propriété d’une famille n’a pas pu être transmise. Réessaie.',
       });
     }
   }
 
-  // Familles laissées sans aucun membre : suppression en cascade.
-  if (familyIds.length > 0) {
-    const { data: remaining, error: countError } = await admin
-      .from('family_members')
-      .select('family_id')
-      .in('family_id', familyIds);
-
-    if (!countError && remaining) {
-      const remainingCounts = new Map<string, number>();
-      for (const row of remaining as { family_id: string }[]) {
-        remainingCounts.set(
-          row.family_id,
-          (remainingCounts.get(row.family_id) ?? 0) + 1
-        );
-      }
-      const emptyIds = findEmptyFamilyIds(familyIds, remainingCounts);
-      if (emptyIds.length > 0) {
-        await admin.from('families').delete().in('id', emptyIds);
-      }
+  // Familles où l'utilisateur est le seul membre : suppression
+  // complète en cascade (équivalent leave_family « dernier membre »).
+  if (plan.deleteFamilyIds.length > 0) {
+    const { error: familyDeleteError } = await admin
+      .from('families')
+      .delete()
+      .in('id', plan.deleteFamilyIds);
+    if (familyDeleteError) {
+      return respond(500, {
+        ok: false,
+        error: 'Une famille n’a pas pu être supprimée. Réessaie.',
+      });
     }
-    // En cas d'erreur de comptage on conserve les familles : mieux
-    // vaut une famille orpheline qu'une suppression abusive.
+  }
+
+  // Familles partagées : anonymisation du membre (jamais de
+  // suppression de la ligne, pour préserver l'historique) et
+  // effacement de ses données personnelles (préférences).
+  if (plan.anonymizeMemberIds.length > 0) {
+    const { error: anonymizeError } = await admin
+      .from('family_members')
+      .update({ name: 'Ancien membre', birth_date: null })
+      .in('id', plan.anonymizeMemberIds);
+    if (anonymizeError) {
+      return respond(500, {
+        ok: false,
+        error: 'Tes données de famille n’ont pas pu être anonymisées.',
+      });
+    }
+
+    await admin
+      .from('food_preferences')
+      .delete()
+      .in('member_id', plan.anonymizeMemberIds);
   }
 
   // Registre superadmin : pas de clé étrangère vers auth.users,

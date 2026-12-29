@@ -1,45 +1,163 @@
 import { describe, expect, it } from 'vitest';
 import {
-  findEmptyFamilyIds,
   hasBlockingAdminMembership,
+  planAccountDeletion,
+  type FamilyMemberLite,
+  type MembershipRow,
 } from '../../supabase/functions/_shared/account-deletion';
+
+const USER = 'user-1';
+
+function membership(
+  overrides: Partial<MembershipRow> = {}
+): MembershipRow {
+  return {
+    id: 'm1',
+    family_id: 'f1',
+    auth_user_id: USER,
+    role: 'member',
+    ...overrides,
+  };
+}
+
+function member(
+  overrides: Partial<FamilyMemberLite> = {}
+): FamilyMemberLite {
+  return {
+    id: 'm1',
+    family_id: 'f1',
+    auth_user_id: USER,
+    role: 'member',
+    ...overrides,
+  };
+}
 
 describe('hasBlockingAdminMembership', () => {
   it('bloque un admin de famille', () => {
     expect(
-      hasBlockingAdminMembership([
-        { id: 'm1', family_id: 'f1', role: 'admin' },
-      ])
+      hasBlockingAdminMembership([membership({ role: 'admin' })])
     ).toBe(true);
   });
 
   it('autorise un membre ordinaire et le superadmin (role member)', () => {
     expect(
       hasBlockingAdminMembership([
-        { id: 'm1', family_id: 'f1', role: 'member' },
-        { id: 'm2', family_id: 'f2', role: 'member' },
+        membership({ id: 'm1', family_id: 'f1' }),
+        membership({ id: 'm2', family_id: 'f2' }),
       ])
     ).toBe(false);
     expect(hasBlockingAdminMembership([])).toBe(false);
   });
 });
 
-describe('findEmptyFamilyIds', () => {
-  it('ne retourne que les familles sans membre restant', () => {
-    const counts = new Map([
-      ['f1', 0],
-      ['f2', 3],
-    ]);
-    expect(findEmptyFamilyIds(['f1', 'f2'], counts)).toEqual(['f1']);
+describe('planAccountDeletion', () => {
+  it('refuse un compte administrateur de famille', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership({ role: 'admin' })],
+      [member({ role: 'admin' })],
+      ['f1']
+    );
+    expect(plan).toEqual({ status: 'blocked', reason: 'admin' });
   });
 
-  it('déduplique les family_id et traite les absents du comptage', () => {
-    const counts = new Map([['f1', 2]]);
-    expect(findEmptyFamilyIds(['f1', 'f1', 'f3'], counts)).toEqual(['f3']);
+  it('supprime la famille où l’utilisateur est le seul membre', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership()],
+      [member()],
+      ['f1']
+    );
+    expect(plan).toEqual({
+      status: 'ok',
+      deleteFamilyIds: ['f1'],
+      anonymizeMemberIds: [],
+      transferOwner: [],
+    });
   });
 
-  it('retourne vide si tout le monde reste', () => {
-    const counts = new Map([['f1', 1]]);
-    expect(findEmptyFamilyIds(['f1'], counts)).toEqual([]);
+  it('anonymise le membre dans une famille partagée', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership()],
+      [
+        member(),
+        member({ id: 'm2', auth_user_id: 'user-2', role: 'admin' }),
+      ],
+      []
+    );
+    expect(plan).toEqual({
+      status: 'ok',
+      deleteFamilyIds: [],
+      anonymizeMemberIds: ['m1'],
+      transferOwner: [],
+    });
+  });
+
+  it('transmet la propriété à un autre admin de la famille', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership()],
+      [
+        member(),
+        member({ id: 'm2', auth_user_id: 'admin-2', role: 'admin' }),
+      ],
+      ['f1']
+    );
+    expect(plan.status).toBe('ok');
+    if (plan.status === 'ok') {
+      expect(plan.transferOwner).toEqual([
+        { familyId: 'f1', newOwnerId: 'admin-2' },
+      ]);
+      expect(plan.anonymizeMemberIds).toEqual(['m1']);
+    }
+  });
+
+  it('refuse un propriétaire sans autre admin dans une famille peuplée', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership()],
+      [
+        member(),
+        member({ id: 'm2', auth_user_id: 'user-2', role: 'member' }),
+      ],
+      ['f1']
+    );
+    expect(plan).toEqual({
+      status: 'blocked',
+      reason: 'owner_without_admin',
+    });
+  });
+
+  it('ne bloque pas le propriétaire si sa famille est supprimée (seul membre)', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership()],
+      [member()],
+      ['f1']
+    );
+    expect(plan.status).toBe('ok');
+    if (plan.status === 'ok') {
+      expect(plan.deleteFamilyIds).toEqual(['f1']);
+      expect(plan.transferOwner).toEqual([]);
+    }
+  });
+
+  it('ignore les membres fantômes (auth_user_id null) pour la propriété', () => {
+    const plan = planAccountDeletion(
+      USER,
+      [membership()],
+      [
+        member(),
+        member({ id: 'ghost', auth_user_id: null, role: 'admin' }),
+        member({ id: 'm3', auth_user_id: 'user-3', role: 'member' }),
+      ],
+      ['f1']
+    );
+    // L'admin fantôme sans compte ne peut pas reprendre la propriété.
+    expect(plan).toEqual({
+      status: 'blocked',
+      reason: 'owner_without_admin',
+    });
   });
 });
