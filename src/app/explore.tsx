@@ -686,7 +686,7 @@ function AccountPanel({
   }, [currentMember?.id]);
 
   async function saveBirthDate() {
-    if (readOnly) return;
+    if (readOnly || !currentMember?.familyId) return;
     const match = birthDate.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     if (!match) {
       setBirthMessage('Format attendu : jour/mois/année, par exemple 05/03/1998.');
@@ -695,6 +695,7 @@ function AccountPanel({
     const iso = `${match[3]}-${match[2]}-${match[1]}`;
     const { error } = await supabase.rpc('set_my_birth_date', {
       p_birth_date: iso,
+      p_family_id: currentMember.familyId,
     });
     setBirthMessage(
       error

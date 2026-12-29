@@ -99,6 +99,9 @@ export function getFamilyInvitationErrorMessage(error: unknown): string {
   if (normalized.includes('invitation email does not match')) {
     return 'Cette invitation a été envoyée à une autre adresse e-mail.';
   }
+  if (normalized.includes('already belongs to this family')) {
+    return 'Cette personne fait déjà partie de cette famille.';
+  }
   if (normalized.includes('already belongs to a family')) {
     return 'Ce compte est déjà associé à une famille.';
   }
