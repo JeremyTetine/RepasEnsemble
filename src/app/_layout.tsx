@@ -52,6 +52,11 @@ import {
 } from '@/lib/family-invitation-share';
 import { getFamilyInvitationUrl } from '@/lib/family-invitation-link';
 import { getFamilyInvitationErrorMessage } from '@/lib/family-invitation';
+import {
+  getPhoneAuthErrorMessage,
+  normalizePhoneNumber,
+  PHONE_OTP_RESEND_SECONDS,
+} from '@/lib/phone-auth';
 import { trackActivation } from '@/lib/activation';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { LandingScreen } from '@/components/landing-screen';
@@ -204,12 +209,28 @@ export default function TabLayout() {
   const [showAuth, setShowAuth] = useState(false);
   const online = useOnlineStatus();
   const [notice, setNotice] = useState<Notice>(null);
+  const [phoneMode, setPhoneMode] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneName, setPhoneName] = useState('');
+  const [phoneCode, setPhoneCode] = useState('');
+  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
+  const [phoneSecondsLeft, setPhoneSecondsLeft] = useState(0);
   const signupSessionPending = useRef(false);
   const signupConfirmationPending = useRef(false);
   const recoverySessionPending = useRef(false);
   const recoveryFlowActive = useRef(false);
   const [passwordRecoveryState, setPasswordRecoveryState] =
     useState<PasswordRecoveryState>({ status: 'checking' });
+
+  // Compte à rebours avant de pouvoir renvoyer le code SMS.
+  useEffect(() => {
+    if (phoneSecondsLeft <= 0) return;
+    const timer = setTimeout(
+      () => setPhoneSecondsLeft(seconds => seconds - 1),
+      1000,
+    );
+    return () => clearTimeout(timer);
+  }, [phoneSecondsLeft]);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -854,6 +875,111 @@ export default function TabLayout() {
         type: 'error',
         message: 'Impossible de lancer la connexion Google. Réessaie.',
       });
+      setConnecting(false);
+    }
+  }
+
+  function resetPhoneAuth() {
+    setPhoneMode(false);
+    setPhoneNumber('');
+    setPhoneName('');
+    setPhoneCode('');
+    setPhoneCodeSent(false);
+    setPhoneSecondsLeft(0);
+  }
+
+  async function sendPhoneCode() {
+    const phone = normalizePhoneNumber(phoneNumber);
+    if (!phone) {
+      setNotice({
+        type: 'error',
+        message:
+          'Numéro invalide. Utilise le format international, par exemple +33 6 12 34 56 78.',
+      });
+      return;
+    }
+
+    try {
+      setConnecting(true);
+      setNotice(null);
+      const cleanName = phoneName.trim();
+      const { error } = await supabase.auth.signInWithOtp({
+        phone,
+        options: cleanName ? { data: { name: cleanName } } : undefined,
+      });
+      if (error) throw error;
+      setPhoneCodeSent(true);
+      setPhoneSecondsLeft(PHONE_OTP_RESEND_SECONDS);
+      setNotice({
+        type: 'success',
+        message: `Code envoyé par SMS au ${phone}.`,
+      });
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        message: getPhoneAuthErrorMessage(error),
+      });
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function verifyPhoneCode() {
+    const phone = normalizePhoneNumber(phoneNumber);
+    const code = phoneCode.trim();
+    if (!phone || !code) {
+      setNotice({
+        type: 'error',
+        message: 'Entre le numéro et le code reçu par SMS.',
+      });
+      return;
+    }
+
+    try {
+      setConnecting(true);
+      setNotice(null);
+      const { data, error } = await supabase.auth.verifyOtp({
+        phone,
+        token: code,
+        type: 'sms',
+      });
+      if (error) throw error;
+      if (!data.user) {
+        throw new Error('Aucun utilisateur retourné.');
+      }
+
+      // Le code SMS fait office de confirmation : pas de check
+      // email_confirmed_at (les comptes téléphone n'ont pas d'e-mail).
+      setAuthUserId(data.user.id);
+      let preferredFamilyId: string | undefined;
+      const pendingToken = await authStorage.getItem(
+        '@repas_pending_invitation',
+      );
+      if (pendingToken) {
+        const { data: joinedFamilyId, error: invitationError } =
+          await supabase.rpc('accept_family_invitation', {
+            p_token: pendingToken,
+          });
+        if (!invitationError) {
+          await authStorage.removeItem('@repas_pending_invitation');
+          setHasPendingInvite(false);
+          if (typeof joinedFamilyId === 'string') {
+            preferredFamilyId = joinedFamilyId;
+          }
+        } else {
+          setHasPendingInvite(true);
+        }
+      } else {
+        setHasPendingInvite(false);
+      }
+      await loadMember(data.user.id, preferredFamilyId);
+      resetPhoneAuth();
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        message: getPhoneAuthErrorMessage(error),
+      });
+    } finally {
       setConnecting(false);
     }
   }
@@ -1532,6 +1658,142 @@ export default function TabLayout() {
                 )}
               </Pressable>
 
+              <Pressable
+                style={[
+                  styles.oauthButton,
+                  connecting && styles.disabledButton,
+                ]}
+                onPress={() => {
+                  setNotice(null);
+                  setPhoneMode(enabled => !enabled);
+                }}
+                disabled={connecting}
+              >
+                <Text style={styles.oauthButtonText}>
+                  📱 Continuer avec mon numéro
+                </Text>
+              </Pressable>
+
+              {phoneMode && (
+                <View style={styles.phoneSection}>
+                  {!phoneCodeSent ? (
+                    <>
+                      <Text style={styles.label}>
+                        Prénom (optionnel, pour un nouveau compte)
+                      </Text>
+                      <TextInput
+                        style={styles.input}
+                        value={phoneName}
+                        onChangeText={setPhoneName}
+                        placeholder="Ton prénom"
+                        placeholderTextColor="#9AA79D"
+                        autoCapitalize="words"
+                      />
+                    </>
+                  ) : null}
+                  <Text style={styles.label}>
+                    Numéro de téléphone
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={phoneNumber}
+                    onChangeText={value => {
+                      setPhoneNumber(value);
+                      setPhoneCodeSent(false);
+                      setPhoneCode('');
+                    }}
+                    placeholder="+33 6 12 34 56 78"
+                    placeholderTextColor="#9AA79D"
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    textContentType="telephoneNumber"
+                  />
+
+                  {!phoneCodeSent ? (
+                    <Pressable
+                      style={[
+                        styles.loginButton,
+                        connecting && styles.disabledButton,
+                      ]}
+                      onPress={() => void sendPhoneCode()}
+                      disabled={connecting}
+                    >
+                      {connecting ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.loginButtonText}>
+                          Recevoir le code par SMS
+                        </Text>
+                      )}
+                    </Pressable>
+                  ) : (
+                    <>
+                      <Text style={styles.helperText}>
+                        Entre le code reçu par SMS
+                        {normalizePhoneNumber(phoneNumber)
+                          ? ` au ${normalizePhoneNumber(phoneNumber)}`
+                          : ''}
+                        .
+                      </Text>
+                      <TextInput
+                        style={styles.input}
+                        value={phoneCode}
+                        onChangeText={setPhoneCode}
+                        placeholder="Code à 6 chiffres"
+                        placeholderTextColor="#9AA79D"
+                        keyboardType="number-pad"
+                        autoComplete="sms-otp"
+                        maxLength={8}
+                        returnKeyType="go"
+                        onSubmitEditing={() => void verifyPhoneCode()}
+                      />
+                      <Pressable
+                        style={[
+                          styles.loginButton,
+                          connecting && styles.disabledButton,
+                        ]}
+                        onPress={() => void verifyPhoneCode()}
+                        disabled={connecting}
+                      >
+                        {connecting ? (
+                          <ActivityIndicator color="#FFFFFF" />
+                        ) : (
+                          <Text style={styles.loginButtonText}>
+                            Se connecter
+                          </Text>
+                        )}
+                      </Pressable>
+                      <Pressable
+                        style={styles.switchAuthButton}
+                        onPress={() => void sendPhoneCode()}
+                        disabled={connecting || phoneSecondsLeft > 0}
+                      >
+                        <Text
+                          style={[
+                            styles.switchAuthText,
+                            phoneSecondsLeft > 0 && styles.disabledText,
+                          ]}
+                        >
+                          {phoneSecondsLeft > 0
+                            ? `Renvoyer le code (${phoneSecondsLeft}s)`
+                            : 'Renvoyer le code'}
+                        </Text>
+                      </Pressable>
+                    </>
+                  )}
+
+                  <Pressable
+                    style={styles.switchAuthButton}
+                    onPress={resetPhoneAuth}
+                    disabled={connecting}
+                  >
+                    <Text style={styles.switchAuthText}>
+                      ← Retour à la connexion par e-mail
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
               {authMode === 'signup' && (
                 <Text style={styles.subtitle}>
                   Après la création de ton compte, tu recevras un e-mail de confirmation, pense a regarder tes courriers indesirables (spams).
@@ -1786,6 +2048,15 @@ const styles = StyleSheet.create({
     color: '#24352B',
     fontSize: 15,
     fontWeight: '800',
+  },
+  phoneSection: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EFE0C8',
+  },
+  disabledText: {
+    color: '#9AA79D',
   },
   inviteDivider: {
     flexDirection: 'row',

@@ -22,6 +22,12 @@ import { showAppAlert } from '@/components/app-alert';
 import { supabase } from '@/lib/supabase';
 import { signOutCurrentSession } from '@/lib/auth-session';
 import { showLogoutFeedback } from '@/lib/logout-feedback';
+import {
+  getPhoneAuthErrorMessage,
+  maskPhoneNumber,
+  normalizePhoneNumber,
+  PHONE_OTP_RESEND_SECONDS,
+} from '@/lib/phone-auth';
 
 type MemberRow = {
   id: string;
@@ -656,12 +662,20 @@ function AccountPanel({
   const [passwordMessage, setPasswordMessage] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [leavingFamily, setLeavingFamily] = useState(false);
+  const [linkedPhone, setLinkedPhone] = useState('');
+  const [linkPhoneInput, setLinkPhoneInput] = useState('');
+  const [linkPhoneCode, setLinkPhoneCode] = useState('');
+  const [linkPhoneSent, setLinkPhoneSent] = useState(false);
+  const [linkPhoneMessage, setLinkPhoneMessage] = useState('');
+  const [linkPhoneBusy, setLinkPhoneBusy] = useState(false);
+  const [linkPhoneSecondsLeft, setLinkPhoneSecondsLeft] = useState(0);
 
   useEffect(() => {
     let mounted = true;
     async function load() {
       const { data } = await supabase.auth.getUser();
       if (mounted && data.user?.email) setEmail(data.user.email);
+      if (mounted) setLinkedPhone(data.user?.phone || '');
       const { data: member } = await supabase
         .from('family_members')
         .select('birth_date')
@@ -693,6 +707,16 @@ function AccountPanel({
       mounted = false;
     };
   }, [currentMember?.id]);
+
+  // Compte à rebours avant de pouvoir renvoyer le code SMS.
+  useEffect(() => {
+    if (linkPhoneSecondsLeft <= 0) return;
+    const timer = setTimeout(
+      () => setLinkPhoneSecondsLeft(seconds => seconds - 1),
+      1000,
+    );
+    return () => clearTimeout(timer);
+  }, [linkPhoneSecondsLeft]);
 
   async function saveBirthDate() {
     if (readOnly || !currentMember?.familyId) return;
@@ -815,6 +839,64 @@ function AccountPanel({
     setNewPassword('');
     setConfirmPassword('');
     setPasswordMessage('Mot de passe modifié.');
+  }
+
+  function resetLinkPhone() {
+    setLinkPhoneInput('');
+    setLinkPhoneCode('');
+    setLinkPhoneSent(false);
+    setLinkPhoneMessage('');
+  }
+
+  // Le numéro est associé au compte connecté après vérification du
+  // code SMS : jamais à partir d'un simple numéro saisi.
+  async function sendLinkPhoneCode() {
+    if (readOnly) return;
+    const normalized = normalizePhoneNumber(linkPhoneInput);
+    if (!normalized) {
+      setLinkPhoneMessage(
+        'Numéro invalide. Utilise le format international, par exemple +33 6 12 34 56 78.',
+      );
+      return;
+    }
+    setLinkPhoneBusy(true);
+    setLinkPhoneMessage('');
+    const { error } = await supabase.auth.updateUser({ phone: normalized });
+    setLinkPhoneBusy(false);
+    if (error) {
+      setLinkPhoneMessage(getPhoneAuthErrorMessage(error));
+      return;
+    }
+    setLinkPhoneSent(true);
+    setLinkPhoneSecondsLeft(PHONE_OTP_RESEND_SECONDS);
+    setLinkPhoneMessage(`Code envoyé par SMS au ${maskPhoneNumber(normalized)}.`);
+  }
+
+  async function confirmLinkPhone() {
+    if (readOnly) return;
+    const normalized = normalizePhoneNumber(linkPhoneInput);
+    const code = linkPhoneCode.trim();
+    if (!normalized || !code) {
+      setLinkPhoneMessage('Entre le numéro et le code reçu par SMS.');
+      return;
+    }
+    setLinkPhoneBusy(true);
+    setLinkPhoneMessage('');
+    const { error } = await supabase.auth.verifyOtp({
+      phone: normalized,
+      token: code,
+      type: 'phone_change',
+    });
+    setLinkPhoneBusy(false);
+    if (error) {
+      setLinkPhoneMessage(getPhoneAuthErrorMessage(error));
+      return;
+    }
+    setLinkedPhone(normalized);
+    resetLinkPhone();
+    setLinkPhoneMessage(
+      'Numéro associé à ton compte. Tu peux désormais te connecter par SMS.',
+    );
   }
 
   async function deleteAccount() {
@@ -1135,6 +1217,89 @@ function AccountPanel({
           </Pressable>
           {passwordMessage ? (
             <Text style={styles.message}>{passwordMessage}</Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Téléphone */}
+      {!readOnly ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Numéro de téléphone</Text>
+          <Text style={styles.cardHint}>
+            Associe ton numéro pour te connecter par SMS. Le numéro est
+            rattaché à ton compte existant après vérification du code :
+            tes données familiales sont conservées.
+          </Text>
+          {linkedPhone ? (
+            <Text style={styles.cardHint}>
+              Numéro associé : {maskPhoneNumber(linkedPhone)}
+            </Text>
+          ) : null}
+          <Text style={styles.fieldLabel}>
+            Numéro (format international)
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={linkPhoneInput}
+            onChangeText={value => {
+              setLinkPhoneInput(value);
+              setLinkPhoneSent(false);
+              setLinkPhoneCode('');
+            }}
+            placeholder="+33 6 12 34 56 78"
+            placeholderTextColor="#9AA79D"
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+          />
+          {linkPhoneSent ? (
+            <>
+              <Text style={styles.fieldLabel}>Code reçu par SMS</Text>
+              <TextInput
+                style={styles.input}
+                value={linkPhoneCode}
+                onChangeText={setLinkPhoneCode}
+                placeholder="Code à 6 chiffres"
+                placeholderTextColor="#9AA79D"
+                keyboardType="number-pad"
+                autoComplete="sms-otp"
+                maxLength={8}
+                returnKeyType="done"
+              />
+              <Pressable
+                style={styles.smallButton}
+                onPress={() => void confirmLinkPhone()}
+                disabled={linkPhoneBusy}
+              >
+                <Text style={styles.smallButtonText}>
+                  {linkPhoneBusy ? 'Vérification…' : 'Confirmer le code'}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={styles.smallButton}
+                onPress={() => void sendLinkPhoneCode()}
+                disabled={linkPhoneBusy || linkPhoneSecondsLeft > 0}
+              >
+                <Text style={styles.smallButtonText}>
+                  {linkPhoneSecondsLeft > 0
+                    ? `Renvoyer le code (${linkPhoneSecondsLeft}s)`
+                    : 'Renvoyer le code'}
+                </Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              style={styles.smallButton}
+              onPress={() => void sendLinkPhoneCode()}
+              disabled={linkPhoneBusy}
+            >
+              <Text style={styles.smallButtonText}>
+                {linkPhoneBusy ? 'Envoi…' : 'Associer mon numéro'}
+              </Text>
+            </Pressable>
+          )}
+          {linkPhoneMessage ? (
+            <Text style={styles.message}>{linkPhoneMessage}</Text>
           ) : null}
         </View>
       ) : null}
