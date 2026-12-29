@@ -1,7 +1,7 @@
 import CalendarDateTimeFields from '@/components/calendar-date-time-fields';
 import { showAppAlert } from '@/components/app-alert';
 import { useCurrentMember } from '@/contexts/UserContext';
-import { isReadOnlyMember } from '@/lib/member-access';
+import { isFamilyAdmin, isReadOnlyMember } from '@/lib/member-access';
 import {
     addCalendarMonths,
     formatDateKey,
@@ -152,7 +152,7 @@ export default function CalendarScreen() {
   const [draft, setDraft] = useState<EventDraft>(() =>
     createDraft(todayKey, currentMember?.id || null)
   );
-  const isAdmin = currentMember?.role === 'admin';
+  const isAdmin = isFamilyAdmin(currentMember);
   const readOnly = isReadOnlyMember(currentMember);
   const visibleDays =
     mode === 'month' ? getMonthGrid(visibleDate) : getWeekDays(parseCalendarDateTime(selectedDateKey));

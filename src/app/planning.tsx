@@ -5,7 +5,7 @@ import {
   birthdayGuestSuggestion,
   birthdayMembersOn,
 } from '@/lib/birthdays';
-import { isReadOnlyMember } from '@/lib/member-access';
+import { isFamilyAdmin, isReadOnlyMember } from '@/lib/member-access';
 import { SURVEY_MEALS, type MealId } from '@/lib/meals';
 import { supabase } from '@/lib/supabase';
 import {
@@ -204,7 +204,7 @@ export default function PlanningScreen() {
 
   const dirtyResponseKeys = useRef<Set<string>>(new Set());
 
-  const admin = currentMember?.role === 'admin';
+  const admin = isFamilyAdmin(currentMember);
   const readOnly = isReadOnlyMember(currentMember);
 
   const previousWeek = useCallback(() => {

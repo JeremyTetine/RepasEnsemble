@@ -2,7 +2,7 @@ import {
   useCurrentMember,
   FamilyMembership,
 } from '@/contexts/UserContext';
-import { isReadOnlyMember } from '@/lib/member-access';
+import { isFamilyAdmin, isReadOnlyMember } from '@/lib/member-access';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,6 +29,7 @@ type MemberRow = {
   role: string;
   access_role: string | null;
   auth_user_id: string | null;
+  is_super_admin?: boolean | null;
 };
 
 type FoodPreferenceRow = {
@@ -51,12 +52,15 @@ function avatarColor(id: string) {
 }
 
 function roleLabel(member: MemberRow) {
+  if (member.is_super_admin) return 'Superadministrateur';
   if (member.role === 'admin') return 'Administrateur';
   if (member.access_role === 'invite') return 'Invité (lecture seule)';
   return 'Membre';
 }
 
 function roleHelp(member: MemberRow) {
+  if (member.is_super_admin)
+    return 'Accès administrateur à toutes les familles, ajouté automatiquement.';
   if (member.role === 'admin')
     return 'Gère la famille, les invitations et les paramètres.';
   if (member.access_role === 'invite')
@@ -157,7 +161,7 @@ function FamilyPanel({
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
   const [menuMember, setMenuMember] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
-  const isAdmin = currentMember?.role === 'admin';
+  const isAdmin = isFamilyAdmin(currentMember);
 
   async function load() {
     if (!currentMember?.familyId) {
@@ -171,7 +175,7 @@ function FamilyPanel({
         await Promise.all([
           supabase
             .from('family_members')
-            .select('id, name, role, access_role, auth_user_id')
+            .select('id, name, role, access_role, auth_user_id, is_super_admin')
             .eq('family_id', currentMember.familyId)
             .order('name'),
           supabase
@@ -261,6 +265,7 @@ function FamilyPanel({
 
   async function toggleInviteRole(member: MemberRow) {
     if (!isAdmin || readOnly || !currentMember?.familyId) return;
+    if (member.is_super_admin) return;
     const nextRole = member.access_role === 'invite' ? 'membre' : 'invite';
     const { error } = await supabase.rpc('set_member_access_role', {
       p_member_id: member.id,
@@ -288,8 +293,8 @@ function FamilyPanel({
 
   async function confirmRemoveMember(member: MemberRow) {
     if (!isAdmin || readOnly || !currentMember?.familyId) return;
-    if (member.role === 'admin') {
-      setNotice('L’administrateur ne peut pas être retiré.');
+    if (member.role === 'admin' || member.is_super_admin) {
+      setNotice('Ce membre ne peut pas être modifié.');
       return;
     }
     try {
@@ -501,7 +506,11 @@ function FamilyPanel({
           ...(prefs?.restrictions || []).map(term => ({ term, kind: 'restriction' })),
         ];
         const canMenu =
-          isAdmin && !readOnly && !isSelf && member.role !== 'admin';
+          isAdmin &&
+          !readOnly &&
+          !isSelf &&
+          member.role !== 'admin' &&
+          !member.is_super_admin;
         return (
           <View key={member.id} style={styles.memberCard}>
             <View style={styles.memberTop}>
@@ -878,9 +887,11 @@ function AccountPanel({
                 error instanceof Error ? error.message : '';
               showAppAlert(
                 'Impossible de quitter',
-                message.includes('owner')
-                  ? 'Tu es administrateur d’une famille qui a encore des membres : transfère d’abord le rôle ou retire les autres membres.'
-                  : 'La fonction de sortie n’est pas encore activée sur le serveur. Réessaie plus tard.'
+                message.includes('superadmin')
+                  ? 'Ton accès superadministrateur est automatique : tu ne peux pas quitter une famille.'
+                  : message.includes('owner')
+                    ? 'Tu es administrateur d’une famille qui a encore des membres : transfère d’abord le rôle ou retire les autres membres.'
+                    : 'La fonction de sortie n’est pas encore activée sur le serveur. Réessaie plus tard.'
               );
             } finally {
               setLeavingFamily(false);
@@ -922,8 +933,9 @@ function AccountPanel({
     }
   }
 
-  const memberRoleLabel =
-    currentMember?.role === 'admin'
+  const memberRoleLabel = currentMember?.isSuperAdmin
+    ? 'Superadministrateur'
+    : currentMember?.role === 'admin'
       ? 'Administrateur'
       : currentMember?.accessRole === 'invite'
         ? 'Invité (lecture seule)'

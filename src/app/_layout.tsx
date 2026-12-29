@@ -117,6 +117,7 @@ async function readCachedMember(): Promise<FamilyMember | null> {
         familyId: parsed.familyId,
         accessRole:
           typeof parsed.accessRole === 'string' ? parsed.accessRole : undefined,
+        isSuperAdmin: parsed.isSuperAdmin === true,
       };
     }
   } catch {
@@ -311,7 +312,7 @@ export default function TabLayout() {
   async function loadMember(userId: string, preferredFamilyId?: string) {
     const { data: rows, error } = await supabase
       .from('family_members')
-      .select('id, name, role, family_id, access_role')
+      .select('id, name, role, family_id, access_role, is_super_admin')
       .eq('auth_user_id', userId);
 
     if (error) {
@@ -343,6 +344,7 @@ export default function TabLayout() {
         role: row.role === 'admin' ? 'admin' : 'member',
         familyId: row.family_id,
         accessRole: row.access_role || 'membre',
+        isSuperAdmin: row.is_super_admin === true,
       },
       familyName: familyNames.get(row.family_id) || 'Famille',
     }));

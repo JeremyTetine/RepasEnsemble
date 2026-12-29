@@ -17,6 +17,7 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import QRCode from 'react-native-qrcode-svg';
 import { useCurrentMember } from '@/contexts/UserContext';
+import { isFamilyAdmin } from '@/lib/member-access';
 import { supabase } from '@/lib/supabase';
 import { sendFamilyInvitationEmail } from '@/lib/family-invitation-email';
 import { trackActivation } from '@/lib/activation';
@@ -63,7 +64,7 @@ export default function InvitationsScreen() {
   } | null>(null);
 
   const loadInvitations = useCallback(async () => {
-    if (!currentMember?.familyId || currentMember.role !== 'admin') {
+    if (!currentMember?.familyId || !isFamilyAdmin(currentMember)) {
       setLoading(false);
       return;
     }
@@ -525,7 +526,7 @@ export default function InvitationsScreen() {
     );
   }
 
-  if (!currentMember || currentMember.role !== 'admin') {
+  if (!currentMember || !isFamilyAdmin(currentMember)) {
     return (
       <SafeAreaView style={styles.center}>
         <Text style={styles.emptyTitle}>Accès réservé</Text>
@@ -563,7 +564,7 @@ export default function InvitationsScreen() {
           Invite les membres de ta famille par e-mail ou par QR code. Chaque lien est personnel et valable 7 jours.
         </Text>
 
-        {currentMember?.role === 'admin' ? (
+        {isFamilyAdmin(currentMember) ? (
           <View style={styles.heroCard}>
             <Text style={styles.heroTitle}>🔗 Lien familial à partager</Text>
             <Text style={styles.heroText}>
@@ -634,7 +635,7 @@ export default function InvitationsScreen() {
           </View>
         ) : null}
 
-        {currentMember?.role === 'admin' ? (
+        {isFamilyAdmin(currentMember) ? (
           <View style={styles.formCard}>
             {invitationNotice ? (
               <Text

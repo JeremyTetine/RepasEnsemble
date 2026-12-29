@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useCurrentMember } from '@/contexts/UserContext';
-import { isReadOnlyMember } from '@/lib/member-access';
+import { isFamilyAdmin, isReadOnlyMember } from '@/lib/member-access';
 import { supabase } from '@/lib/supabase';
 import { getParisWeek } from '@/lib/week';
 
@@ -351,7 +351,7 @@ export default function CoursesScreen() {
 
   async function removeExpense(expense: Expense) {
     if (!familyId) return;
-    const isAdmin = currentMember?.role === 'admin';
+    const isAdmin = isFamilyAdmin(currentMember);
     if (expense.created_by !== authUserId && !isAdmin) return;
     setBusy(`exp-${expense.id}`);
     try {
@@ -630,7 +630,7 @@ export default function CoursesScreen() {
             expenses.map(expense => {
               const canDelete =
                 expense.created_by === authUserId ||
-                currentMember?.role === 'admin';
+                isFamilyAdmin(currentMember);
               return (
                 <View key={expense.id} style={styles.listRow}>
                   <View style={styles.rowInfo}>

@@ -6,6 +6,7 @@ export type FamilyMember = {
   role: 'admin' | 'member';
   familyId: string;
   accessRole?: string;
+  isSuperAdmin?: boolean;
 };
 
 export type FamilyMembership = {

@@ -122,7 +122,7 @@ export default function InviteScreen() {
         async () => {
           const { data: member, error: memberError } = await supabase
             .from('family_members')
-            .select('id, name, role, family_id')
+            .select('id, name, role, family_id, is_super_admin')
             .eq('auth_user_id', user.id)
             .eq('family_id', confirmedFamilyId)
             .maybeSingle();
@@ -136,6 +136,7 @@ export default function InviteScreen() {
             name: member.name,
             role: member.role === 'admin' ? 'admin' : 'member',
             familyId: member.family_id,
+            isSuperAdmin: member.is_super_admin === true,
           });
           try {
             await registerPushToken(member.family_id, member.id);
