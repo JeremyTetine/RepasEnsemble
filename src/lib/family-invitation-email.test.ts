@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { sendFamilyInvitationEmail } from './family-invitation-email';
 import { isAuthorizedFamilyAdmin } from '../../supabase/functions/_shared/invitation-permissions';
 import { resolveInvitationAppUrl } from '../../supabase/functions/_shared/invitation-url';
-import { isMailjetSendAccepted } from '../../supabase/functions/_shared/mailjet-result';
 
 describe('isAuthorizedFamilyAdmin', () => {
   it('accepts only an explicit server-side admin result', () => {
@@ -36,22 +35,6 @@ describe('resolveInvitationAppUrl', () => {
         'https://another-project.supabase.co'
       )
     ).toThrow('Invalid');
-  });
-});
-
-describe('isMailjetSendAccepted', () => {
-  it('accepts only a successful HTTP response with one successful message', () => {
-    expect(
-      isMailjetSendAccepted(true, { Messages: [{ Status: 'success' }] })
-    ).toBe(true);
-    expect(
-      isMailjetSendAccepted(true, { Messages: [{ Status: 'error' }] })
-    ).toBe(false);
-    expect(
-      isMailjetSendAccepted(false, { Messages: [{ Status: 'success' }] })
-    ).toBe(false);
-    expect(isMailjetSendAccepted(true, { Messages: [] })).toBe(false);
-    expect(isMailjetSendAccepted(true, null)).toBe(false);
   });
 });
 

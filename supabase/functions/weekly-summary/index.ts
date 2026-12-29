@@ -1,3 +1,7 @@
+// ⚠️ NON DÉPLOYÉ : cette fonction n'existe pas en production
+// (la version en ligne a été retirée). Conservée comme brouillon ;
+// son code utilise encore Resend (RESEND_API_KEY, WEEKLY_EMAIL_FROM)
+// et ne doit pas être déployée sans migration vers Brevo.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { isSummaryRetryWindow } from '../../../src/lib/summary-window.ts';
 import { buildWeeklySummary } from '../../../src/lib/weekly-summary.ts';
