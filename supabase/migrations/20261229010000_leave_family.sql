@@ -1,6 +1,6 @@
--- Permet à un compte de quitter sa famille pour pouvoir en rejoindre
--- une autre (cas typique : un invité crée sa propre famille avant
--- d'accepter l'invitation reçue, puis reste bloqué).
+-- Permet à un compte de quitter UNE de ses familles (un compte peut
+-- appartenir à plusieurs familles : la fonction cible la famille
+-- passée en paramètre au lieu de prendre une ligne arbitraire).
 --
 -- Règles :
 --   * Seul membre de la famille  -> la famille est supprimée
@@ -14,7 +14,7 @@
 -- La fonction est additive : aucune table ni donnée existante
 -- n'est modifiée, et un échec laisse tout inchangé (transaction).
 
-create or replace function public.leave_family()
+create or replace function public.leave_family(p_family_id uuid)
 returns text
 language plpgsql
 security definer
@@ -29,11 +29,15 @@ begin
   if v_user_id is null then
     raise exception 'authentication required';
   end if;
+  if p_family_id is null then
+    raise exception 'family id required';
+  end if;
 
   select fm.id, fm.family_id, fm.role
   into v_member
   from public.family_members fm
-  where fm.auth_user_id = v_user_id;
+  where fm.auth_user_id = v_user_id
+    and fm.family_id = p_family_id;
 
   if v_member.id is null then
     raise exception 'not a family member';
@@ -63,5 +67,5 @@ begin
 end;
 $$;
 
-revoke all on function public.leave_family() from public, anon;
-grant execute on function public.leave_family() to authenticated;
+revoke all on function public.leave_family(uuid) from public, anon;
+grant execute on function public.leave_family(uuid) to authenticated;

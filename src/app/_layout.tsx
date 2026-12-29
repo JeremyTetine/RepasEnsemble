@@ -36,6 +36,7 @@ import {
 } from '@/contexts/PasswordRecoveryContext';
 import {
   FamilyMember,
+  FamilyMembership,
   UserContext,
 } from '@/contexts/UserContext';
 import {
@@ -173,6 +174,7 @@ export default function TabLayout() {
 
   const [currentMember, setCurrentMember] =
     useState<FamilyMember | null>(null);
+  const [memberships, setMemberships] = useState<FamilyMembership[]>([]);
 
   const [email, setEmail] = useState('');
   const pathname = usePathname();
@@ -306,37 +308,81 @@ export default function TabLayout() {
     return 'Impossible de te connecter. Vérifie ta connexion internet et réessaie.';
   }
 
-  async function loadMember(userId: string) {
-    const { data, error } = await supabase
+  async function loadMember(userId: string, preferredFamilyId?: string) {
+    const { data: rows, error } = await supabase
       .from('family_members')
       .select('id, name, role, family_id, access_role')
-      .eq('auth_user_id', userId)
-      .maybeSingle();
+      .eq('auth_user_id', userId);
 
     if (error) {
       throw error;
     }
 
-    if (!data) {
+    const memberRows = rows || [];
+    if (memberRows.length === 0) {
       setCurrentMember(null);
+      setMemberships([]);
       setAuthUserId(userId);
+      void clearCachedMember();
       return;
     }
 
-    const member: FamilyMember = {
-      id: data.id,
-      name: data.name,
-      role: data.role === 'admin' ? 'admin' : 'member',
-      familyId: data.family_id,
-      accessRole: data.access_role || 'membre',
-    };
-    setCurrentMember(member);
-    void cacheMember(member);
+    const familyIds = [...new Set(memberRows.map(row => row.family_id))];
+    const { data: familyRows } = await supabase
+      .from('families')
+      .select('id, name')
+      .in('id', familyIds);
+    const familyNames = new Map(
+      (familyRows || []).map(row => [row.id as string, row.name as string])
+    );
+
+    const list: FamilyMembership[] = memberRows.map(row => ({
+      member: {
+        id: row.id,
+        name: row.name,
+        role: row.role === 'admin' ? 'admin' : 'member',
+        familyId: row.family_id,
+        accessRole: row.access_role || 'membre',
+      },
+      familyName: familyNames.get(row.family_id) || 'Famille',
+    }));
+    setMemberships(list);
+
+    const cached = await readCachedMember();
+    const active =
+      list.find(item => item.member.familyId === preferredFamilyId) ||
+      list.find(item => item.member.familyId === cached?.familyId) ||
+      list[0];
+
+    setCurrentMember(active.member);
+    setAuthUserId(userId);
+    void cacheMember(active.member);
     try {
-      await registerPushToken(data.family_id, data.id);
+      await registerPushToken(active.member.familyId, active.member.id);
     } catch {
       // Les notifications push sont optionnelles sur le web.
     }
+  }
+
+  function selectFamily(familyId: string) {
+    const membership = memberships.find(
+      item => item.member.familyId === familyId
+    );
+    if (!membership) return;
+    setCurrentMember(membership.member);
+    void cacheMember(membership.member);
+    try {
+      void registerPushToken(membership.member.familyId, membership.member.id);
+    } catch {
+      // Les notifications push sont optionnelles sur le web.
+    }
+  }
+
+  function refreshMemberships(preferredFamilyId?: string) {
+    if (!authUserId) return;
+    void loadMember(authUserId, preferredFamilyId).catch(() => {
+      // Le prochain chargement de session réessaiera.
+    });
   }
 
   useEffect(() => {
@@ -365,21 +411,25 @@ export default function TabLayout() {
           setAuthUserId(user.id);
           const pendingToken =
             await authStorage.getItem('@repas_pending_invitation');
+          let preferredFamilyId: string | undefined;
           if (pendingToken) {
-            const { error: invitationError } = await supabase.rpc(
-              'accept_family_invitation',
-              { p_token: pendingToken }
-            );
+            const { data: joinedFamilyId, error: invitationError } =
+              await supabase.rpc('accept_family_invitation', {
+                p_token: pendingToken,
+              });
             if (!invitationError) {
               await authStorage.removeItem('@repas_pending_invitation');
               setHasPendingInvite(false);
+              if (typeof joinedFamilyId === 'string') {
+                preferredFamilyId = joinedFamilyId;
+              }
             } else {
               setHasPendingInvite(true);
             }
           } else {
             setHasPendingInvite(false);
           }
-          await loadMember(user.id);
+          await loadMember(user.id, preferredFamilyId);
         } else {
           setCurrentMember(null);
           void clearCachedMember();
@@ -682,22 +732,26 @@ export default function TabLayout() {
       }
 
       setAuthUserId(user.id);
+      let preferredFamilyId: string | undefined;
       const pendingToken = await authStorage.getItem('@repas_pending_invitation');
       if (pendingToken) {
-        const { error: invitationError } = await supabase.rpc(
-          'accept_family_invitation',
-          { p_token: pendingToken }
-        );
+        const { data: joinedFamilyId, error: invitationError } =
+          await supabase.rpc('accept_family_invitation', {
+            p_token: pendingToken,
+          });
         if (!invitationError) {
           await authStorage.removeItem('@repas_pending_invitation');
           setHasPendingInvite(false);
+          if (typeof joinedFamilyId === 'string') {
+            preferredFamilyId = joinedFamilyId;
+          }
         } else {
           setHasPendingInvite(true);
         }
       } else {
         setHasPendingInvite(false);
       }
-      await loadMember(user.id);
+      await loadMember(user.id, preferredFamilyId);
       setPassword('');
     } catch (error: any) {
       setNotice({
@@ -853,9 +907,12 @@ export default function TabLayout() {
     if (!token || !inviteFamilyName || !authUserId) return;
     try {
       setJoiningFamily(true);
-      const { error } = await supabase.rpc('accept_family_invitation', { p_token: token });
+      const { data: joinedFamilyId, error } = await supabase.rpc('accept_family_invitation', { p_token: token });
       if (error) throw error;
-      await loadMember(authUserId);
+      await loadMember(
+        authUserId,
+        typeof joinedFamilyId === 'string' ? joinedFamilyId : undefined
+      );
       setInviteMessage('Bienvenue dans la famille ' + inviteFamilyName + ' !');
     } catch (error) {
       setInviteMessage(getFamilyInvitationErrorMessage(error));
@@ -911,18 +968,7 @@ export default function TabLayout() {
         family_id: string;
       } = member;
 
-      setCurrentMember({
-        id: familyMember.id,
-        name: familyMember.name,
-        role: familyMember.role === 'admin' ? 'admin' : 'member',
-        familyId: familyMember.family_id,
-        accessRole: 'admin',
-      });
-      try {
-        await registerPushToken(familyMember.family_id, familyMember.id);
-      } catch {
-        // Les notifications push sont optionnelles sur le web.
-      }
+      await loadMember(authUserId, familyMember.family_id);
       setCreatedFamilyName(cleanName);
       setFamilyJustCreated(true);
       trackActivation('family_created');
@@ -1041,7 +1087,14 @@ export default function TabLayout() {
       value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
     >
       <UserContext.Provider
-        value={{ currentMember, setCurrentMember, authUserId }}
+        value={{
+          currentMember,
+          setCurrentMember,
+          authUserId,
+          memberships,
+          selectFamily,
+          refreshMemberships,
+        }}
       >
         <PasswordRecoveryContext.Provider
           value={{

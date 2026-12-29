@@ -1,4 +1,7 @@
-import { useCurrentMember } from '@/contexts/UserContext';
+import {
+  useCurrentMember,
+  FamilyMembership,
+} from '@/contexts/UserContext';
 import { isReadOnlyMember } from '@/lib/member-access';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -64,7 +67,14 @@ function roleHelp(member: MemberRow) {
 type Tab = 'famille' | 'compte';
 
 export default function FamilyScreen() {
-  const { currentMember, setCurrentMember, authUserId } = useCurrentMember();
+  const {
+    currentMember,
+    setCurrentMember,
+    authUserId,
+    memberships,
+    selectFamily,
+    refreshMemberships,
+  } = useCurrentMember();
   const readOnly = isReadOnlyMember(currentMember);
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(
@@ -98,13 +108,19 @@ export default function FamilyScreen() {
         ))}
       </View>
       {tab === 'famille' ? (
-        <FamilyPanel currentMember={currentMember} readOnly={readOnly} />
+        <FamilyPanel
+          currentMember={currentMember}
+          readOnly={readOnly}
+          memberships={memberships}
+          onSelectFamily={selectFamily}
+        />
       ) : (
         <AccountPanel
           currentMember={currentMember}
           setCurrentMember={setCurrentMember}
           authUserId={authUserId}
           readOnly={readOnly}
+          refreshMemberships={refreshMemberships}
         />
       )}
     </SafeAreaView>
@@ -115,12 +131,22 @@ export default function FamilyScreen() {
 /* Onglet « Ma famille »                                               */
 /* ------------------------------------------------------------------ */
 
+function membershipRoleLabel(member: FamilyMembership['member']) {
+  if (member.role === 'admin') return 'Administrateur';
+  if (member.accessRole === 'invite') return 'Invité (lecture seule)';
+  return 'Membre';
+}
+
 function FamilyPanel({
   currentMember,
   readOnly,
+  memberships,
+  onSelectFamily,
 }: {
   currentMember: ReturnType<typeof useCurrentMember>['currentMember'];
   readOnly: boolean;
+  memberships: FamilyMembership[];
+  onSelectFamily: (familyId: string) => void;
 }) {
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [preferences, setPreferences] = useState<FoodPreferenceRow[]>([]);
@@ -349,6 +375,59 @@ function FamilyPanel({
         </View>
       </View>
 
+      {/* Changement de famille (comptes multi-familles) */}
+      {memberships.length > 1 ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>🔀 Changer de famille</Text>
+          <Text style={styles.cardHint}>
+            Ton compte appartient à plusieurs familles. Choisis celle dont
+            tu veux voir le planning, les menus et l’historique.
+          </Text>
+          {memberships.map(membership => {
+            const active =
+              membership.member.familyId === currentMember?.familyId;
+            return (
+              <Pressable
+                key={membership.member.familyId}
+                style={[styles.familyChoice, active && styles.familyChoiceActive]}
+                onPress={() => {
+                  if (active) return;
+                  onSelectFamily(membership.member.familyId);
+                  setNotice(`Tu affiches maintenant ${membership.familyName}.`);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <View
+                  style={[
+                    styles.miniAvatar,
+                    { backgroundColor: avatarColor(membership.member.id) },
+                  ]}
+                >
+                  <Text style={styles.miniAvatarText}>
+                    {membership.familyName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.familyChoiceInfo}>
+                  <Text style={styles.familyChoiceName}>
+                    {membership.familyName}
+                  </Text>
+                  <Text style={styles.familyChoiceRole}>
+                    {membershipRoleLabel(membership.member)}
+                    {membership.member.name
+                      ? ` · ${membership.member.name}`
+                      : ''}
+                  </Text>
+                </View>
+                {active ? (
+                  <Text style={styles.familyChoiceCheck}>✓</Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
       {notice ? (
         <View style={styles.noticeCard}>
           <Text style={styles.noticeText}>{notice}</Text>
@@ -547,11 +626,13 @@ function AccountPanel({
   setCurrentMember,
   authUserId,
   readOnly,
+  refreshMemberships,
 }: {
   currentMember: ReturnType<typeof useCurrentMember>['currentMember'];
   setCurrentMember: (member: ReturnType<typeof useCurrentMember>['currentMember']) => void;
   authUserId: string | null;
   readOnly: boolean;
+  refreshMemberships: (preferredFamilyId?: string) => void;
 }) {
   const [email, setEmail] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -783,13 +864,14 @@ function AccountPanel({
           text: 'Quitter',
           style: 'destructive',
           onPress: async () => {
+            if (!currentMember?.familyId) return;
             setLeavingFamily(true);
             try {
-              const { error } = await supabase.rpc('leave_family');
+              const { error } = await supabase.rpc('leave_family', {
+                p_family_id: currentMember.familyId,
+              });
               if (error) throw error;
-              await signOutCurrentSession(supabase.auth);
-              setCurrentMember(null);
-              router.replace('/');
+              refreshMemberships();
             } catch (error: unknown) {
               const message =
                 error instanceof Error ? error.message : '';
@@ -1232,6 +1314,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   inviteButtonText: { fontSize: 13, fontWeight: '800', color: '#78350F' },
+  familyChoice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#F0E4C8',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+    backgroundColor: '#FFFBEB',
+  },
+  familyChoiceActive: { borderColor: '#A16207', backgroundColor: '#FEF3C7' },
+  familyChoiceInfo: { flex: 1 },
+  familyChoiceName: { color: '#24352B', fontSize: 15, fontWeight: '800' },
+  familyChoiceRole: { color: '#78847B', fontSize: 12, marginTop: 2 },
+  familyChoiceCheck: { color: '#A16207', fontSize: 18, fontWeight: '800' },
   sectionTitle: {
     color: '#24352B',
     fontSize: 17,

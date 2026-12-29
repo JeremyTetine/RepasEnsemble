@@ -31,7 +31,8 @@ export default function InviteScreen() {
   }>();
   const token =
     typeof routeToken === 'string' ? routeToken.trim() || null : null;
-  const { authUserId, setCurrentMember } = useCurrentMember();
+  const { authUserId, setCurrentMember, currentMember, refreshMemberships } =
+    useCurrentMember();
   const [accepting, setAccepting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [emailMismatch, setEmailMismatch] = useState(false);
@@ -50,6 +51,7 @@ export default function InviteScreen() {
       ? acceptedInvitation.familyId
       : null;
 
+  const currentFamilyId = currentMember?.familyId;
   const missingTokenNotice = !token
     ? 'Ce lien ne contient aucun code d’invitation.'
     : null;
@@ -122,6 +124,7 @@ export default function InviteScreen() {
             .from('family_members')
             .select('id, name, role, family_id')
             .eq('auth_user_id', user.id)
+            .eq('family_id', confirmedFamilyId)
             .maybeSingle();
 
           if (memberError) throw memberError;
@@ -146,6 +149,7 @@ export default function InviteScreen() {
       if (!memberLoaded) {
         throw new Error('Membre introuvable après l’invitation.');
       }
+      refreshMemberships(confirmedFamilyId);
     } catch (error: unknown) {
       const message = getFamilyInvitationErrorMessage(error);
       if (!familyId && message.includes('autre adresse')) {
@@ -172,17 +176,19 @@ export default function InviteScreen() {
       setAccepting(false);
       acceptanceInFlight.current = false;
     }
-  }, [acceptedFamilyId, authUserId, setCurrentMember, token]);
+  }, [acceptedFamilyId, authUserId, setCurrentMember, refreshMemberships, token]);
 
   // Cas « déjà dans une famille » : on quitte la famille actuelle
   // (supprimée si l'utilisateur est le seul membre) puis on retente
   // l'acceptation de l'invitation.
   const leaveAndJoin = useCallback(async () => {
-    if (!token || leavingFamily) return;
+    if (!token || leavingFamily || !currentFamilyId) return;
     setLeavingFamily(true);
     setNotice(null);
     try {
-      const { error } = await supabase.rpc('leave_family');
+      const { error } = await supabase.rpc('leave_family', {
+        p_family_id: currentFamilyId,
+      });
       if (error) {
         const raw = String(error.message || '').toLowerCase();
         setNotice(
@@ -192,7 +198,7 @@ export default function InviteScreen() {
         );
         return;
       }
-      setCurrentMember(null);
+      refreshMemberships();
       setCanLeaveAndJoin(false);
       await acceptInvitation();
     } catch (error) {
@@ -204,7 +210,13 @@ export default function InviteScreen() {
     } finally {
       setLeavingFamily(false);
     }
-  }, [acceptInvitation, leavingFamily, setCurrentMember, token]);
+  }, [
+    acceptInvitation,
+    currentFamilyId,
+    leavingFamily,
+    refreshMemberships,
+    token,
+  ]);
 
   useEffect(() => {
     if (!authUserId || !token) return;
