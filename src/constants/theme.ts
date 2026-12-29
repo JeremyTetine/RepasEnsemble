@@ -24,6 +24,25 @@ export const Colors = {
   },
 } as const;
 
+// Intensité des cases du calendrier Historique : 4 niveaux de vert
+// selon le nombre de convives (présents + invités) sur la journée.
+// Chaque niveau définit fond ET texte pour garantir le contraste
+// en mode clair comme en mode sombre.
+export const CalendarDayLevels = {
+  light: [
+    { bg: '#FFFFFF', fg: '#24352B' }, // aucun repas — neutre
+    { bg: '#DFF0E6', fg: '#1F4A33' }, // peu de monde
+    { bg: '#8FCFA9', fg: '#14301F' }, // monde moyen
+    { bg: '#2F7D4F', fg: '#FFFFFF' }, // beaucoup de monde
+  ],
+  dark: [
+    { bg: '#232826', fg: '#E6EBE7' }, // aucun repas — neutre
+    { bg: '#1E3A2B', fg: '#CFE8D8' }, // peu de monde
+    { bg: '#2C5C40', fg: '#DFF0E4' }, // monde moyen
+    { bg: '#4C9A6E', fg: '#0E2418' }, // beaucoup de monde
+  ],
+} as const;
+
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
