@@ -100,6 +100,60 @@ from public.super_admins sa
 where fm.auth_user_id = sa.user_id
   and fm.is_super_admin = false;
 
+-- Backfill complet : crée une ligne membre superadmin dans CHAQUE
+-- famille existante, y compris celles où le compte n'avait pas
+-- encore d'appartenance. On saute les associations déjà présentes
+-- (nom + rôle existants préservés, jamais de doublon).
+-- role = 'member' : le trigger enforce_family_capacity n'exige le
+-- rôle propriétaire que pour role = 'admin', donc l'insertion est
+-- valide telle quelle.
+do $$
+declare
+  v_admin record;
+  v_family record;
+  v_name text;
+begin
+  for v_admin in
+    select sa.user_id from public.super_admins sa
+  loop
+    select coalesce(
+      nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
+      nullif(split_part(coalesce(u.email, ''), '@', 1), ''),
+      'Superadmin'
+    )
+    into v_name
+    from auth.users u
+    where u.id = v_admin.user_id;
+
+    for v_family in
+      select f.id from public.families f
+    loop
+      insert into public.family_members (
+        id,
+        family_id,
+        name,
+        role,
+        auth_user_id,
+        is_super_admin
+      )
+      select
+        'member_' || replace(gen_random_uuid()::text, '-', ''),
+        v_family.id,
+        coalesce(v_name, 'Superadmin'),
+        'member',
+        v_admin.user_id,
+        true
+      where not exists (
+        select 1
+        from public.family_members fm
+        where fm.family_id = v_family.id
+          and fm.auth_user_id = v_admin.user_id
+      );
+    end loop;
+  end loop;
+end;
+$$;
+
 -- ------------------------------------------------------------------
 -- 3. is_family_admin : les superadmins administrent toutes les
 --    familles (en plus des admins familiaux classiques).
