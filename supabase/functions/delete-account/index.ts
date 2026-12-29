@@ -182,10 +182,36 @@ Deno.serve(async request => {
       });
     }
 
+    // Données personnelles rattachées à la ligne family_members
+    // (conservée pour l'historique) : préférences alimentaires,
+    // jetons push de l'appareil, souhaits de repas personnels.
     await admin
       .from('food_preferences')
       .delete()
       .in('member_id', plan.anonymizeMemberIds);
+    await admin
+      .from('push_tokens')
+      .delete()
+      .in('member_id', plan.anonymizeMemberIds);
+    await admin
+      .from('meal_responses')
+      .update({ meal_wish: null })
+      .in('member_id', plan.anonymizeMemberIds);
+  }
+
+  // Invitations : invited_email et used_by sont des données
+  // personnelles (l'e-mail du compte y figure). On efface les
+  // invitations liées au compte ; created_by (UUID sans FK)
+  // reste une référence technique sans donnée personnelle.
+  if (user.email) {
+    await admin
+      .from('family_invitations')
+      .delete()
+      .or(
+        `used_by.eq.${user.id},invited_email.eq.${user.email.toLowerCase()}`
+      );
+  } else {
+    await admin.from('family_invitations').delete().eq('used_by', user.id);
   }
 
   // Registre superadmin : pas de clé étrangère vers auth.users,

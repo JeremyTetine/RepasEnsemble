@@ -143,6 +143,25 @@ describe('planAccountDeletion', () => {
     }
   });
 
+  it('retourne les ids family_members dont les données personnelles sont purgées', () => {
+    // anonymizeMemberIds alimente chez l'appelant : anonymisation de la
+    // ligne family_members ET suppression des food_preferences /
+    // push_tokens / meal_wish (member_id → family_members.id).
+    const plan = planAccountDeletion(
+      USER,
+      [membership({ id: 'membre-uuid-1' })],
+      [
+        member({ id: 'membre-uuid-1' }),
+        member({ id: 'm2', auth_user_id: 'user-2', role: 'admin' }),
+      ],
+      []
+    );
+    expect(plan.status).toBe('ok');
+    if (plan.status === 'ok') {
+      expect(plan.anonymizeMemberIds).toEqual(['membre-uuid-1']);
+    }
+  });
+
   it('ignore les membres fantômes (auth_user_id null) pour la propriété', () => {
     const plan = planAccountDeletion(
       USER,
