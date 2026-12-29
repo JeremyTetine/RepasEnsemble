@@ -120,6 +120,11 @@ export function TabButton({
   children,
   isFocused,
   ref: _ref,
+  // `href` est retiré volontairement : TabTrigger l'injecte et
+  // React Native Web transformerait le Pressable en <a href>, ce
+  // qui rechargeait toute la page (navigation native) au lieu de
+  // changer d'onglet côté client.
+  href: _href,
   ...props
 }: TabTriggerSlotProps) {
   return (
@@ -145,6 +150,7 @@ export function HiddenTabButton({
   children,
   isFocused: _isFocused,
   ref: _ref,
+  href: _href,
   ...props
 }: TabTriggerSlotProps) {
   return (
