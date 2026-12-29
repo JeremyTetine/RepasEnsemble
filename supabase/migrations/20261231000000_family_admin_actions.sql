@@ -115,3 +115,12 @@ begin
   delete from public.family_members where id = p_member_id;
 end;
 $$;
+
+revoke all on function public.rename_family(uuid, text) from public, anon;
+grant execute on function public.rename_family(uuid, text) to authenticated;
+
+revoke all on function public.set_member_access_role(text, text) from public, anon;
+grant execute on function public.set_member_access_role(text, text) to authenticated;
+
+revoke all on function public.remove_family_member(text) from public, anon;
+grant execute on function public.remove_family_member(text) to authenticated;
