@@ -18,3 +18,13 @@ export function isFamilyAdmin(
 ) {
   return member?.role === 'admin' || member?.isSuperAdmin === true;
 }
+
+// Compte dans la « taille de table » (calendrier, intensité) :
+// exclut les invités en lecture seule et la ligne superadmin,
+// qui n'est pas un convive.
+export function countsTowardTable(
+  member: Pick<FamilyMember, 'accessRole' | 'isSuperAdmin'> | null | undefined
+) {
+  if (!member) return false;
+  return member.accessRole !== 'invite' && member.isSuperAdmin !== true;
+}

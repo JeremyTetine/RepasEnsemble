@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useCurrentMember } from '@/contexts/UserContext';
-import { isReadOnlyMember } from '@/lib/member-access';
+import { countsTowardTable, isReadOnlyMember } from '@/lib/member-access';
 import {
   buildMealHistory,
   HistoryMenuRow,
@@ -154,7 +154,7 @@ export default function HistoryScreen() {
               .limit(5000),
             supabase
               .from('family_members')
-              .select('id, name')
+              .select('id, name, access_role, is_super_admin')
               .eq('family_id', familyId),
             supabase
               .from('meal_history')
@@ -169,7 +169,16 @@ export default function HistoryScreen() {
           responsesResult.error || membersResult.error || notesResult.error;
         if (queryError) throw queryError;
 
-        setFamilySize(membersResult.data?.length ?? 0);
+        // Taille de table : seuls les membres qui mangent réellement
+        // (ni invité lecture seule, ni ligne superadmin).
+        setFamilySize(
+          (membersResult.data || []).filter(member =>
+            countsTowardTable({
+              accessRole: (member.access_role as string | null) ?? undefined,
+              isSuperAdmin: member.is_super_admin === true,
+            })
+          ).length
+        );
         const memberNames = new Map(
           (membersResult.data || []).map(member => [
             member.id as string,

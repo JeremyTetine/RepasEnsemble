@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isFamilyAdmin, isReadOnlyMember } from './member-access';
+import {
+  countsTowardTable,
+  isFamilyAdmin,
+  isReadOnlyMember,
+} from './member-access';
 
 describe('isFamilyAdmin', () => {
   it('reconnaît l’administrateur familial classique', () => {
@@ -31,5 +35,29 @@ describe('isReadOnlyMember', () => {
   it('un membre complet et un superadmin ne le sont pas', () => {
     expect(isReadOnlyMember({ accessRole: 'membre' })).toBe(false);
     expect(isReadOnlyMember(null)).toBe(false);
+  });
+});
+
+describe('countsTowardTable', () => {
+  it('un membre ordinaire compte dans la taille de table', () => {
+    expect(countsTowardTable({ accessRole: 'membre' })).toBe(true);
+    expect(countsTowardTable({ accessRole: undefined })).toBe(true);
+    expect(countsTowardTable({ accessRole: null as never })).toBe(true);
+  });
+
+  it('un invité en lecture seule ne mange pas à table', () => {
+    expect(countsTowardTable({ accessRole: 'invite' })).toBe(false);
+  });
+
+  it('la ligne superadmin n’est pas un convive', () => {
+    expect(countsTowardTable({ isSuperAdmin: true })).toBe(false);
+    expect(
+      countsTowardTable({ accessRole: 'membre', isSuperAdmin: true })
+    ).toBe(false);
+  });
+
+  it('rejette une entrée absente', () => {
+    expect(countsTowardTable(null)).toBe(false);
+    expect(countsTowardTable(undefined)).toBe(false);
   });
 });
