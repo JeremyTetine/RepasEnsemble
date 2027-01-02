@@ -139,7 +139,8 @@ begin
     family_id,
     name,
     role,
-    auth_user_id
+    auth_user_id,
+    is_super_admin
   )
   values (
     'member_' || pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', ''),
@@ -150,7 +151,10 @@ begin
       'Membre'
     ),
     'member',
-    v_user_id
+    v_user_id,
+    exists (
+      select 1 from public.super_admins sa where sa.user_id = v_user_id
+    )
   );
 
   update public.family_invitations
@@ -234,7 +238,7 @@ begin
   );
 
   if v_email is not null
-     and v_email !~ '^[^[:space:]@]+@[^\s@]+[.][^[:space:]@]+$' then
+     and v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then
     raise exception 'invited email required or invalid';
   end if;
 
