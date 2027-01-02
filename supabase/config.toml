@@ -3,8 +3,5 @@ project_id = "rjcspcpjeoimnmpkmgbf"
 [api]
 enabled = true
 
-[functions.weekly-summary]
-verify_jwt = false
-
 [functions.send-family-invitation]
 verify_jwt = true
