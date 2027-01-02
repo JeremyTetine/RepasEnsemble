@@ -21,7 +21,7 @@ const SECTIONS = [
   {
     icon: '✉️',
     title: 'Invite tes proches',
-    body: 'Dans l’onglet Famille → « Ma famille », la carte « Inviter quelqu’un » regroupe les trois options : QR code, lien ou e-mail. Le lien familial unique s’envoie en un geste par WhatsApp ou SMS, ou se copie. L’invité doit utiliser exactement l’adresse e-mail invitée. Tu peux aussi inviter par e-mail, copier le lien ou montrer le QR code. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
+    body: 'Dans l’onglet Famille → « Ma famille », trois façons d’inviter : par e-mail, par lien familial ou par QR code. Pour ta sécurité, le lien et le QR code ne s’affichent qu’au moment où tu les crées : envoie-les tout de suite par WhatsApp, SMS ou copie. Dans la liste des invitations envoyées, « Renvoyer (nouveau lien) » crée un nouveau lien pour la même personne et annule l’ancien ; « Révoquer » invalide un lien sans l’utiliser. L’invité doit utiliser exactement l’adresse e-mail invitée. Chaque proche crée son compte, clique le lien, et rejoint ta famille.',
   },
   {
     icon: '📲',
