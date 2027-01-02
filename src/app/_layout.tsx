@@ -25,6 +25,7 @@ import {
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppAlertHost } from '@/components/app-alert';
 import AppTabs from '@/components/app-tabs';
+import { FamilyPicker } from '@/components/family-picker';
 import { FoodAnimation } from '@/components/food-animation';
 import { InstallPrompt } from '@/components/install-prompt';
 import AideScreen from './aide';
@@ -207,6 +208,7 @@ export default function TabLayout() {
     useState<string | null>(null);
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [familyChoiceConfirmed, setFamilyChoiceConfirmed] = useState(false);
   const online = useOnlineStatus();
   const [notice, setNotice] = useState<Notice>(null);
   const [phoneMode, setPhoneMode] = useState(false);
@@ -588,6 +590,7 @@ export default function TabLayout() {
         setCurrentMember(null);
         setAuthUserId(null);
         setPendingConfirmationEmail(null);
+        setFamilyChoiceConfirmed(false);
         setLoading(false);
         router.replace('/');
       }
@@ -598,6 +601,7 @@ export default function TabLayout() {
         setLoading(true);
         setCurrentMember(null);
         setAuthUserId(null);
+        setFamilyChoiceConfirmed(false);
         if (authVerificationTimer) clearTimeout(authVerificationTimer);
         authVerificationTimer = setTimeout(() => {
           if (!mounted) return;
@@ -1359,6 +1363,17 @@ export default function TabLayout() {
                 </Text>
               </Pressable>
             </ScrollView>
+          ) : currentMember?.isSuperAdmin &&
+            memberships.length > 1 &&
+            !familyChoiceConfirmed ? (
+            <FamilyPicker
+              currentMember={currentMember}
+              memberships={memberships}
+              onSelect={familyId => {
+                selectFamily(familyId);
+                setFamilyChoiceConfirmed(true);
+              }}
+            />
           ) : (
             <AppErrorBoundary>
               <AppTabs />
