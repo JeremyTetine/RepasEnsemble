@@ -33,15 +33,17 @@ import {
 
 type Invitation = {
   id: string;
-  token: string;
   invited_email: string | null;
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
 };
 
+// Lien affiché uniquement au moment de la création : le token en clair
+// ne vient que du retour du RPC, jamais de la base (lot 2-A).
 type InvitationDisplay = {
   id: string;
+  token: string;
   url: string;
 };
 
@@ -72,7 +74,7 @@ export default function InvitationsScreen() {
     try {
       const { data, error } = await supabase
         .from('family_invitations')
-        .select('id, token, invited_email, expires_at, used_at, revoked_at')
+        .select('id, invited_email, expires_at, used_at, revoked_at')
         .eq('family_id', currentMember.familyId)
         .order('created_at', { ascending: false });
 
@@ -207,11 +209,13 @@ export default function InvitationsScreen() {
 
       setQrToShow({
         id: created.id,
+        token: created.token,
         url,
       });
 
       setLinkToShow({
         id: created.id,
+        token: created.token,
         url,
       });
 
@@ -274,10 +278,17 @@ export default function InvitationsScreen() {
         throw new Error('Invitation non créée.');
       }
 
+      setLinkToShow({
+        id: created.id,
+        token: created.token,
+        url: getFamilyInvitationUrl(created.token),
+      });
+
       await loadInvitations();
       setInvitationNotice({
         type: 'success',
-        message: 'Lien familial créé. Partage-le en un geste ci-dessus.',
+        message:
+          'Lien familial créé. Il est affiché sous l’invitation : envoie-le avec WhatsApp, SMS ou copie-le.',
       });
       trackActivation('invitation_sent');
     } catch (error: unknown) {
@@ -330,28 +341,10 @@ export default function InvitationsScreen() {
       });
     }
   }
-  async function copyInvitation(invitation: Invitation) {
-    let link: string;
+  async function copyInvitation(invitation: InvitationDisplay) {
+    const link = invitation.url;
 
-    try {
-      link = getFamilyInvitationUrl(invitation.token);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : '';
-
-      setInvitationNotice({
-        type: 'error',
-        message: detail
-          ? `Impossible de préparer le lien d’invitation : ${detail}`
-          : 'Impossible de préparer le lien d’invitation.',
-      });
-
-      return;
-    }
-
-    setLinkToShow({
-      id: invitation.id,
-      url: link,
-    });
+    setLinkToShow(invitation);
 
     setInvitationNotice(null);
 
@@ -376,7 +369,7 @@ export default function InvitationsScreen() {
 
   const [sharingToken, setSharingToken] = useState<string | null>(null);
 
-  async function shareInvitation(invitation: Invitation) {
+  async function shareInvitation(invitation: InvitationDisplay) {
     setSharingToken(invitation.id);
     setInvitationNotice(null);
     try {
@@ -427,7 +420,7 @@ export default function InvitationsScreen() {
   }
 
   function openChannelInvitation(
-    invitation: Invitation,
+    invitation: InvitationDisplay,
     channel: 'whatsapp' | 'sms'
   ) {
     try {
@@ -469,30 +462,46 @@ export default function InvitationsScreen() {
     }
   }
 
-  function showQrCode(invitation: Invitation) {
-    try {
-      const url = getFamilyInvitationUrl(invitation.token);
-
-      setQrToShow({
-        id: invitation.id,
-        url,
-      });
-
-      setLinkToShow({
-        id: invitation.id,
-        url,
-      });
-
-      setInvitationNotice(null);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : '';
-
+  // Renvoi = nouveau lien : l'ancien lien actif est annulé côté serveur
+  // (lot 2-A). Pour une invitation générique, createGenericInvitation
+  // affiche le nouveau lien sous l'invitation créée.
+  async function resendInvitation(invitation: Invitation) {
+    if (!currentMember?.familyId) {
       setInvitationNotice({
         type: 'error',
-        message: detail
-          ? `Impossible de préparer le QR code : ${detail}`
-          : 'Impossible de préparer le QR code.',
+        message: 'Aucune famille active pour ce compte.',
       });
+      return;
+    }
+
+    if (!invitation.invited_email) {
+      await createGenericInvitation();
+      return;
+    }
+
+    setCreating(true);
+    setInvitationNotice(null);
+
+    try {
+      await sendFamilyInvitationEmail(
+        supabase,
+        currentMember.familyId,
+        invitation.invited_email
+      );
+      await loadInvitations();
+      trackActivation('invitation_sent');
+      setInvitationNotice({
+        type: 'success',
+        message: `Invitation renvoyée à ${invitation.invited_email}. L'ancien lien est annulé.`,
+      });
+    } catch {
+      await loadInvitations();
+      setInvitationNotice({
+        type: 'error',
+        message: 'Renvoi impossible. Réessaie dans un instant.',
+      });
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -506,17 +515,6 @@ export default function InvitationsScreen() {
       !invitation.invited_email
     );
   });
-
-  let genericInvitationUrl = '';
-  if (genericInvitation) {
-    try {
-      genericInvitationUrl = getFamilyInvitationUrl(
-        genericInvitation.token
-      );
-    } catch {
-      genericInvitationUrl = '';
-    }
-  }
 
   if (loading) {
     return (
@@ -568,70 +566,31 @@ export default function InvitationsScreen() {
           <View style={styles.heroCard}>
             <Text style={styles.heroTitle}>🔗 Lien familial à partager</Text>
             <Text style={styles.heroText}>
-              Un seul lien pour toute la famille : envoie-le par WhatsApp ou
-              SMS, ou copie-le pour le coller où tu veux.
+              Crée un lien à envoyer en un geste par WhatsApp ou SMS, ou à
+              copier pour le coller où tu veux. Pour ta sécurité, le lien ne
+              s’affiche qu’au moment de sa création.
             </Text>
-            {genericInvitation && genericInvitationUrl ? (
-              <>
-                <Text selectable style={styles.heroLink}>
-                  {genericInvitationUrl}
+            {genericInvitation ? (
+              <Text style={styles.heroText}>
+                Un lien familial actif existe déjà : en créer un nouveau
+                annulera l’ancien.
+              </Text>
+            ) : null}
+            <Pressable
+              style={[styles.heroButtonPrimary, styles.heroButtonFull]}
+              disabled={creating}
+              onPress={() => void createGenericInvitation()}
+            >
+              {creating ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.heroButtonPrimaryText}>
+                  {genericInvitation
+                    ? 'Créer un nouveau lien familial'
+                    : 'Créer le lien familial'}
                 </Text>
-                <View style={styles.heroButtons}>
-                  <Pressable
-                    style={[styles.heroButton, styles.heroButtonPrimary]}
-                    disabled={sharingToken === genericInvitation.id}
-                    onPress={() =>
-                      void openChannelInvitation(genericInvitation, 'whatsapp')
-                    }
-                  >
-                    {sharingToken === genericInvitation.id ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
-                      <Text style={styles.heroButtonPrimaryText}>
-                        WhatsApp
-                      </Text>
-                    )}
-                  </Pressable>
-                  <Pressable
-                    style={styles.heroButton}
-                    disabled={sharingToken === genericInvitation.id}
-                    onPress={() => void shareInvitation(genericInvitation)}
-                  >
-                    <Text style={styles.heroButtonText}>Partager…</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.heroButton}
-                    disabled={sharingToken === genericInvitation.id}
-                    onPress={() => void copyInvitation(genericInvitation)}
-                  >
-                    <Text style={styles.heroButtonText}>Copier</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.heroButton}
-                    disabled={sharingToken === genericInvitation.id}
-                    onPress={() =>
-                      void openChannelInvitation(genericInvitation, 'sms')
-                    }
-                  >
-                    <Text style={styles.heroButtonText}>SMS</Text>
-                  </Pressable>
-                </View>
-              </>
-            ) : (
-              <Pressable
-                style={[styles.heroButtonPrimary, styles.heroButtonFull]}
-                disabled={creating}
-                onPress={() => void createGenericInvitation()}
-              >
-                {creating ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.heroButtonPrimaryText}>
-                    Créer le lien familial
-                  </Text>
-                )}
-              </Pressable>
-            )}
+              )}
+            </Pressable>
           </View>
         ) : null}
 
@@ -780,50 +739,16 @@ export default function InvitationsScreen() {
                   <View style={styles.actions}>
                     <Pressable
                       style={[styles.actionButton, styles.shareButton]}
-                      disabled={sharingToken === invitation.id}
-                      onPress={() => void shareInvitation(invitation)}
+                      disabled={creating}
+                      onPress={() => void resendInvitation(invitation)}
                     >
-                      {sharingToken === invitation.id ? (
+                      {creating ? (
                         <ActivityIndicator color="#0369A1" size="small" />
                       ) : (
                         <Text style={[styles.actionText, styles.shareText]}>
-                          Partager…
+                          Renvoyer (nouveau lien)
                         </Text>
                       )}
-                    </Pressable>
-
-                    <Pressable
-                      style={styles.actionButton}
-                      disabled={sharingToken === invitation.id}
-                      onPress={() => void openChannelInvitation(invitation, 'whatsapp')}
-                    >
-                      <Text style={styles.actionText}>WhatsApp</Text>
-                    </Pressable>
-
-                    <Pressable
-                      style={styles.actionButton}
-                      disabled={sharingToken === invitation.id}
-                      onPress={() => void openChannelInvitation(invitation, 'sms')}
-                    >
-                      <Text style={styles.actionText}>SMS</Text>
-                    </Pressable>
-
-                    <Pressable
-                      style={styles.actionButton}
-                      onPress={() => void copyInvitation(invitation)}
-                    >
-                      <Text style={styles.actionText}>
-                        Copier le lien
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      style={styles.actionButton}
-                      onPress={() => showQrCode(invitation)}
-                    >
-                      <Text style={styles.actionText}>
-                        Afficher le QR
-                      </Text>
                     </Pressable>
 
                     <Pressable
@@ -902,12 +827,49 @@ export default function InvitationsScreen() {
                 ) : null}
 
                 {linkToShow?.id === invitation.id ? (
-                  <Text
-                    selectable
-                    style={styles.invitationLink}
-                  >
-                    {linkToShow.url}
-                  </Text>
+                  <>
+                    <Text
+                      selectable
+                      style={styles.invitationLink}
+                    >
+                      {linkToShow.url}
+                    </Text>
+                    <View style={styles.actions}>
+                      <Pressable
+                        style={[styles.actionButton, styles.shareButton]}
+                        disabled={sharingToken === invitation.id}
+                        onPress={() => void shareInvitation(linkToShow)}
+                      >
+                        {sharingToken === invitation.id ? (
+                          <ActivityIndicator color="#0369A1" size="small" />
+                        ) : (
+                          <Text style={[styles.actionText, styles.shareText]}>
+                            Partager…
+                          </Text>
+                        )}
+                      </Pressable>
+                      <Pressable
+                        style={styles.actionButton}
+                        disabled={sharingToken === invitation.id}
+                        onPress={() => void openChannelInvitation(linkToShow, 'whatsapp')}
+                      >
+                        <Text style={styles.actionText}>WhatsApp</Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.actionButton}
+                        disabled={sharingToken === invitation.id}
+                        onPress={() => void openChannelInvitation(linkToShow, 'sms')}
+                      >
+                        <Text style={styles.actionText}>SMS</Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.actionButton}
+                        onPress={() => void copyInvitation(linkToShow)}
+                      >
+                        <Text style={styles.actionText}>Copier le lien</Text>
+                      </Pressable>
+                    </View>
+                  </>
                 ) : null}
               </View>
             );
