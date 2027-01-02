@@ -33,6 +33,13 @@ function formatDate(iso: string | null): string | null {
   });
 }
 
+// Lot 2-B : `mine` (calculé serveur) prime ; repli transitoire sur
+// respondent_id tant que l'étape 1 SQL n'est pas appliquée partout.
+function isMyResponse(response: PollResponse, respondentId: string): boolean {
+  if (typeof response.mine === 'boolean') return response.mine;
+  return response.respondent_id === respondentId;
+}
+
 export default function PollTokenScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const [event, setEvent] = useState<PollEvent | null>(null);
@@ -54,9 +61,9 @@ export default function PollTokenScreen() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [poll, rid, storedName] = await Promise.all([
-        getEventPoll(token),
-        getRespondentId(),
+      const rid = await getRespondentId();
+      const [poll, storedName] = await Promise.all([
+        getEventPoll(token, rid),
         getStoredName(),
       ]);
       setRespondentId(rid);
@@ -69,7 +76,7 @@ export default function PollTokenScreen() {
         setGuestsDraft(
           Object.fromEntries(
             poll.responses
-              .filter((r) => r.respondent_id === rid)
+              .filter((r) => isMyResponse(r, rid))
               .map((r) => [r.slot_id, String(r.guests || '')])
           )
         );
@@ -91,7 +98,7 @@ export default function PollTokenScreen() {
     const map = new Map<string, PollResponse>();
     if (!event || !respondentId) return map;
     for (const r of event.responses) {
-      if (r.respondent_id === respondentId) map.set(r.slot_id, r);
+      if (isMyResponse(r, respondentId)) map.set(r.slot_id, r);
     }
     return map;
   }, [event, respondentId]);

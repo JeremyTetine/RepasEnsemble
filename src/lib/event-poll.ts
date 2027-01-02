@@ -15,7 +15,11 @@ export interface PollSlot {
 
 export interface PollResponse {
   slot_id: string;
-  respondent_id: string;
+  // Transitoire (lot 2-B étape 1) : présent tant que l'étape 2 SQL
+  // n'est pas appliquée, absent ensuite. Ne plus s'y fier pour
+  // identifier ses réponses : utiliser `mine` quand il est présent.
+  respondent_id?: string;
+  mine?: boolean;
   name: string;
   status: 'present' | 'absent';
   guests: number;
@@ -86,9 +90,15 @@ export async function createEventPoll(
   return typeof data === 'string' ? { id: data } : null;
 }
 
-export async function getEventPoll(token: string): Promise<PollEvent | null> {
+export async function getEventPoll(
+  token: string,
+  respondentId?: string | null
+): Promise<PollEvent | null> {
   const { data, error } = await supabase.rpc('get_event_poll', {
     p_token: token,
+    // Lot 2-B étape 1 : permet au serveur de marquer `mine` sans
+    // exposer les respondent_id des autres répondants.
+    p_respondent_id: respondentId ?? null,
   });
   if (error) throw rpcError(error);
   return (data as PollEvent | null) ?? null;
