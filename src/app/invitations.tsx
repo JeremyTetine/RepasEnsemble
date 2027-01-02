@@ -492,7 +492,7 @@ export default function InvitationsScreen() {
       trackActivation('invitation_sent');
       setInvitationNotice({
         type: 'success',
-        message: `Invitation renvoyée à ${invitation.invited_email}. L'ancien lien est annulé.`,
+        message: `Invitation renvoyée à ${invitation.invited_email}.`,
       });
     } catch {
       await loadInvitations();
@@ -572,8 +572,7 @@ export default function InvitationsScreen() {
             </Text>
             {genericInvitation ? (
               <Text style={styles.heroText}>
-                Un lien familial actif existe déjà : en créer un nouveau
-                annulera l’ancien.
+                Un lien familial actif existe déjà.
               </Text>
             ) : null}
             <Pressable
