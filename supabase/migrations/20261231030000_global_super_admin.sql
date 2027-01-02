@@ -49,6 +49,8 @@ revoke all on public.super_admins from public, anon, authenticated;
 -- l'UUID est ensuite la seule référence utilisée). La migration
 -- ÉCHOUE si le compte est introuvable : un superadmin absent
 -- passerait inaperçu sinon.
+-- Adresse nettoyée du dépôt (placeholder ci-dessous) : à remplacer
+-- avant tout rejeu éventuel. Déjà appliquée en production, ne pas rejouer.
 do $$
 declare
   v_user_id uuid;
@@ -56,11 +58,11 @@ begin
   select u.id
   into v_user_id
   from auth.users u
-  where lower(u.email) = 'jeremy.zolver@icloud.com';
+  where lower(u.email) = 'super-admin@example.invalid';
 
   if v_user_id is null then
     raise exception
-      'super admin account not found: jeremy.zolver@icloud.com';
+      'super admin account not found: super-admin@example.invalid';
   end if;
 
   insert into public.super_admins (user_id)
