@@ -63,8 +63,8 @@ example
 *.bak
 *.zip
 qa/*.mjs
-create-family.sql
-save-family-recipe.sql
+/create-family.sql
+/save-family-recipe.sql
 test-push.json
 assets/images/icon-ancien.png
 assets/images/logo-repas-ensemble.png.webp
